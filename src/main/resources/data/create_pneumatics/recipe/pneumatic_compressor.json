@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": { "tag": "c:plates/brass" },
+    "S": { "item": "create:shaft" },
+    "C": { "item": "create:brass_casing" }
+  },
+  "pattern": [
+    " B ",
+    "SCS",
+    " B "
+  ],
+  "result": { "count": 1, "id": "create_pneumatics:pneumatic_compressor" }
+}
