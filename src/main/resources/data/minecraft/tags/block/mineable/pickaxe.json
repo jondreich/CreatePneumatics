@@ -1,7 +1,6 @@
 {
   "replace": false,
   "values": [
-    "create_pneumatics:pressurized_fluid_pipe",
-    "create_pneumatics:pressurized_glass_fluid_pipe"
+    "create_pneumatics:pressurized_fluid_pipe"
   ]
 }

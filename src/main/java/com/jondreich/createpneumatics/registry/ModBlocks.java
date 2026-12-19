@@ -2,7 +2,6 @@ package com.jondreich.createpneumatics.registry;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
-import com.jondreich.createpneumatics.block.PressurizedGlassFluidPipeBlock;
 import com.simibubi.create.foundation.data.SharedProperties;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -20,10 +19,7 @@ public final class ModBlocks {
     }
 
     public static final DeferredBlock<PressurizedFluidPipeBlock> PRESSURIZED_FLUID_PIPE =
-            BLOCKS.register("pressurized_fluid_pipe", () -> new PressurizedFluidPipeBlock(brassPipe().forceSolidOn()));
-
-    public static final DeferredBlock<PressurizedGlassFluidPipeBlock> PRESSURIZED_GLASS_FLUID_PIPE =
-            BLOCKS.register("pressurized_glass_fluid_pipe", () -> new PressurizedGlassFluidPipeBlock(brassPipe().noOcclusion()));
+            BLOCKS.register("pressurized_fluid_pipe", () -> new PressurizedFluidPipeBlock(brassPipe().noOcclusion()));
 
     private ModBlocks() {}
 
