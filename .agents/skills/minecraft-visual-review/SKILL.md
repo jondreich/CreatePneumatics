@@ -5,7 +5,7 @@ description: Grade Minecraft mod screenshots for rendering, model, texture, ligh
 
 # Minecraft visual review
 
-Review the images, not the intended design. For capture or client automation, use `.agents/skills/minecraft-testing/SKILL.md`; this skill starts once screenshots exist. For Create Pneumatics, current PR shots are normally in `docs/screenshots/` and cover `pneumatic_compressor`, `pneumatic_terminal`, `pneumatic_gauge`, and straight `pressurized_fluid_pipe`.
+Review the images, not the intended design. For capture or client automation, use `.agents/skills/minecraft-testing/SKILL.md`; for generated recipe/asset sheets use `.agents/skills/minecraft-recipe-sheets/SKILL.md`; this skill starts once screenshots exist. For Create Pneumatics, current PR shots are normally in `docs/screenshots/` and cover `pneumatic_compressor`, `pneumatic_terminal`, `pneumatic_gauge`, and straight `pressurized_fluid_pipe`.
 
 ## 1. Inspect every image
 
