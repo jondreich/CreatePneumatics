@@ -1,10 +1,16 @@
 package com.jondreich.createpneumatics.block;
 
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +21,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * Player-facing endpoint for a pressurized tube run. Has a small buffer and sends items to the
@@ -26,6 +35,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
 
     public PneumaticTerminalBlock(Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -36,8 +46,23 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getClickedFace().getOpposite();
-        return defaultBlockState().setValue(FACING, facing);
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Direction clickedFace = context.getClickedFace();
+        BlockPos clickedPos = pos.relative(clickedFace.getOpposite());
+
+        // If placed against a pipe, face it directly.
+        if (PneumaticNetwork.isPipe(level.getBlockState(clickedPos))) {
+            return defaultBlockState().setValue(FACING, clickedFace.getOpposite());
+        }
+        // Otherwise prefer any adjacent pipe.
+        for (Direction direction : Direction.values()) {
+            if (PneumaticNetwork.isPipe(level.getBlockState(pos.relative(direction)))) {
+                return defaultBlockState().setValue(FACING, direction);
+            }
+        }
+        // Fall back to facing the player horizontally.
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
@@ -49,6 +74,56 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
     @SuppressWarnings("deprecation")
     public BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                              Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (stack.isEmpty() || !(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+
+        if (player.isShiftKeyDown()) {
+            return extractFirst(terminal, player)
+                    ? ItemInteractionResult.SUCCESS
+                    : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        ItemStack remainder = ItemHandlerHelper.insertItemStacked(terminal.getItemHandler(null), stack.copy(), false);
+        if (remainder.getCount() == stack.getCount()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!player.isCreative()) {
+            player.setItemInHand(hand, remainder);
+        }
+        terminal.setChanged();
+        return ItemInteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                               Player player, BlockHitResult hitResult) {
+        if (!(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        return extractFirst(terminal, player) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+
+    /** Moves the first non-empty buffer stack into the player's inventory (or drops it if full). */
+    private static boolean extractFirst(PneumaticTerminalBlockEntity terminal, Player player) {
+        ItemStackHandler inventory = terminal.getItemHandler(null);
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack.isEmpty()) continue;
+            ItemStack extracted = inventory.extractItem(slot, stack.getCount(), false);
+            if (extracted.isEmpty()) continue;
+            player.getInventory().placeItemBackInInventory(extracted);
+            terminal.setChanged();
+            return true;
+        }
+        return false;
     }
 
     @Override
