@@ -97,22 +97,35 @@ public class BrassPipeAttachmentModel extends BakedModelWrapperWithData {
         return ChunkRenderTypeSet.union(sets);
     }
 
+    /**
+     * The renderer calls this once per render type in {@link #getRenderTypes}, which is the union of the base
+     * model's and the attachments' types. Baked models ignore the render type argument, so each sub-model's
+     * quads are added only for its own render types; otherwise e.g. the glass window would be drawn again in
+     * the rims' solid pass and appear opaque on the last glass segment of a line.
+     */
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand,
                                     ModelData data, @Nullable RenderType renderType) {
-        List<BakedQuad> quads = super.getQuads(state, side, rand, data, renderType);
         PipeModelData pipeData = data.get(PIPE_PROPERTY);
         if (pipeData == null)
-            return quads;
+            return super.getQuads(state, side, rand, data, renderType);
 
-        quads = new ArrayList<>(quads);
+        List<BakedQuad> quads = new ArrayList<>();
+        addQuads(quads, originalModel, state, side, rand, data, renderType);
         BakedModel bracket = pipeData.bracket();
         if (bracket != null)
-            quads.addAll(bracket.getQuads(state, side, rand, data, renderType));
+            addQuads(quads, bracket, state, side, rand, data, renderType);
         for (Direction direction : Direction.values())
             for (ComponentPartials partial : pipeData.getAttachment(direction).partials)
-                quads.addAll(ATTACHMENTS.get(partial).get(direction).get().getQuads(state, side, rand, data, renderType));
+                addQuads(quads, ATTACHMENTS.get(partial).get(direction).get(), state, side, rand, data, renderType);
         return quads;
+    }
+
+    private static void addQuads(List<BakedQuad> quads, BakedModel model, @Nullable BlockState state,
+                                 @Nullable Direction side, RandomSource rand, ModelData data,
+                                 @Nullable RenderType renderType) {
+        if (renderType == null || state == null || model.getRenderTypes(state, rand, data).contains(renderType))
+            quads.addAll(model.getQuads(state, side, rand, data, renderType));
     }
 
     @Override
