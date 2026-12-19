@@ -4,6 +4,7 @@ import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
+import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
@@ -151,7 +152,7 @@ public class PneumaticEdgeCaseGameTests {
         });
     }
 
-    /** Machines clamp onto an adjacent straight brass pipe regardless of the pipe's axis. */
+    /** Terminals and compressors clamp onto an adjacent straight brass pipe regardless of the pipe's axis. */
     @GameTest(template = "empty_7x3x3")
     public static void machinesAttachToAdjacentPipes(GameTestHelper helper) {
         BlockPos terminalPipe = new BlockPos(0, 0, 0);
@@ -160,25 +161,86 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos compressorPipe = new BlockPos(6, 0, 0);
         BlockPos compressor = new BlockPos(6, 0, 1);
 
-        BlockPos gaugePipe = new BlockPos(0, 2, 2);
-        BlockPos gauge = new BlockPos(1, 2, 2);
-
         helper.setBlock(terminalPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
         helper.setBlock(compressorPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
-        helper.setBlock(gaugePipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
 
         helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
         helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
                 .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.WEST));
-        helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
-                .setValue(PneumaticGaugeBlock.FACING, Direction.WEST));
 
         ServerLevel level = helper.getLevel();
         assertTouchesPipe(helper, level, terminal, terminalPipe, "terminal");
         assertTouchesPipe(helper, level, compressor, compressorPipe, "compressor");
-        assertTouchesPipe(helper, level, gauge, gaugePipe, "gauge");
         helper.succeed();
+    }
+
+    /**
+     * An inline gauge is a tube cell: it joins the run along its axis, counts towards its capacity, lets
+     * routes pass through it, and reads the run's pressure.
+     */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 100)
+    public static void inlineGaugeJoinsRunAndReadsPressure(GameTestHelper helper) {
+        BlockPos sourceTerminal = new BlockPos(1, 1, 1);
+        BlockPos pipe1 = new BlockPos(2, 1, 1);
+        BlockPos gauge = new BlockPos(3, 1, 1);
+        BlockPos pipe2 = new BlockPos(4, 1, 1);
+        BlockPos destTerminal = new BlockPos(5, 1, 1);
+
+        helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
+        helper.setBlock(pipe1, xPipe());
+        helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
+                .setValue(PneumaticGaugeBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe2, xPipe());
+        helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+
+        ServerLevel level = helper.getLevel();
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
+        if (network == null || network.pipeCount() != 3 || !network.contains(helper.absolutePos(gauge)))
+            helper.fail("Expected the gauge to join a 3-cell run, got "
+                    + (network == null ? "null" : network.pipes()));
+
+        BlockPos dest = helper.absolutePos(destTerminal);
+        var route = PneumaticNetwork.findRoute(level, helper.absolutePos(sourceTerminal), dest::equals);
+        if (route.isEmpty() || route.get().blocks() != 3)
+            helper.fail("Expected a 3-cell route through the gauge, got " + route);
+
+        PneumaticNetworkData data = PneumaticNetworkData.get(level);
+        double density = PneumaticConstants.MIN_AIR_PER_PIPE + 1;
+        data.setAir(network, density * network.pipeCount());
+
+        PneumaticGaugeBlockEntity gaugeBe = helper.getBlockEntity(gauge);
+        helper.succeedWhen(() -> {
+            if (Math.abs(gaugeBe.getPressureDensity() - density) > 0.05)
+                helper.fail("Gauge reads " + gaugeBe.getPressureDensity() + " AIR/pipe, expected " + density, gauge);
+            if (gaugeBe.getStatus() < 2)
+                helper.fail("Gauge status should be at least low at minimum pressure", gauge);
+        });
+    }
+
+    /** A gauge turned across the run connects neither neighbouring pipe, so it splits the run. */
+    @GameTest(template = "empty_7x3x3")
+    public static void crosswiseGaugeSplitsRun(GameTestHelper helper) {
+        BlockPos pipe1 = new BlockPos(2, 1, 1);
+        BlockPos gauge = new BlockPos(3, 1, 1);
+        BlockPos pipe2 = new BlockPos(4, 1, 1);
+        helper.setBlock(pipe1, xPipe());
+        helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
+                .setValue(PneumaticGaugeBlock.AXIS, Direction.Axis.Z));
+        helper.setBlock(pipe2, xPipe());
+
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(helper.getLevel(), helper.absolutePos(pipe1));
+        if (network == null || network.pipeCount() != 1)
+            helper.fail("A crosswise gauge should split the run, got "
+                    + (network == null ? "null" : network.pipes()));
+        helper.succeed();
+    }
+
+    private static BlockState xPipe() {
+        return ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X);
     }
 
     /**

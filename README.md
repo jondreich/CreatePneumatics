@@ -18,7 +18,7 @@ A Create addon mod for Minecraft 1.21.1 on NeoForge.
 |---|---|
 | ![Pneumatic Terminal beside a Packager, door open as it sends a package](docs/screenshots/02-terminals.png) | ![Pneumatic Compressor clamped onto a pipe, driven by a creative motor](docs/screenshots/03-compressor.png) |
 | **Pneumatic Terminal** next to a Create Packager | **Pneumatic Compressor** clamped across a pipe |
-| ![Pneumatic Gauge on a pressurized pipe](docs/screenshots/04-gauge.png) | ![Crafting recipes](docs/screenshots/05-recipes.png) |
+| ![Pneumatic Gauge inline in a pressurized pipe run](docs/screenshots/04-gauge.png) | ![Crafting recipes](docs/screenshots/05-recipes.png) |
 | **Pneumatic Gauge** reading the run's pressure | **Crafting recipes** |
 
 ## The pneumatic system
@@ -32,7 +32,7 @@ A brass-tube transport network for Create packages. Compressors fill connected p
 | **Pressurized Fluid Pipe** | Straight brass glass pressure pipe. Segments connect end-to-end along one axis (no corner turns), forming one *run*. Wrenching rotates the pipe a quarter turn. It still works as a Create fluid pipe and connects to copper pipes at its ends. |
 | **Pneumatic Compressor** | A brass steam-engine body that clamps around a pipe running across its front (`facing`) and adds AIR to that run. Its shaft passes through both side faces, parallel to the pipe, so several compressors along one run can share a shaft. A pipe whose end meets the compressor is not clamped. Also needs at least one adjacent air block. Goggles show RPM, intake, and clamp status. |
 | **Pneumatic Terminal** | An upright brass teller cabinet attached to a pressurized pipe on any face but its door: back, sides, top or bottom. Its door swings open when a package leaves, arrives, or is put in or taken out by hand. A Create Packager whose hatch points at the terminal gets a matching port on that face; Packagers placed against a terminal keep their other neighbour as their inventory and point their hatch at it. Package-only 9-slot buffer; default address filter `"*"` (matches all). Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from its address component (blank becomes `"*"`); right-click with a package to insert; empty-hand or shift-right-click to extract. Pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does not match its own address filter. Dispatches one package per 10 ticks to the nearest other terminal whose address matches (`PackageItem.matchAddress`); arrivals are tried in adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) and fall back to dropping the package. |
-| **Pneumatic Gauge** | Dial attached to a pipe. Shows the run's pressure density (AIR per pipe) as a needle state `power` 0-4: 0 empty, 1 below minimum, 2 at least 2, 3 at least 6, 4 at least 8 (thresholds derived from `PneumaticConstants`). |
+| **Pneumatic Gauge** | A bulky, opaque brass section of pipe that sits inline in a run. Like the pipe it is straight and joins other segments only along its axis; packages pass through it and it counts towards the run's capacity. Stressometer-style dials on its exposed side faces show the run's pressure density (AIR per pipe), from empty to the 10 AIR/pipe maximum. Goggles show the exact density, a status (empty, below minimum, low, good, maximum) and package speed. |
 
 Packages are Create's own `create:package` items, produced by Create's Packager (`create:packager`); each package holds up to 9 item slots. There is no custom carrier item: while moving through the pipes a package is shown as a Create `PackageEntity` box.
 
@@ -55,26 +55,26 @@ All numbers are defined in `PneumaticConstants.java` and computed in `PneumaticM
 
 ### Controls and usage
 
-- **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). A terminal stays upright with its door toward the player; if the pipe is on that side, the door moves to the next side clockwise. Wrench a terminal to turn its door (the pipe's side is skipped), or sneak-wrench to pick it up. The compressor faces a neighbouring pipe that runs across one of its sides, and its shaft runs through the two side faces parallel to that pipe; with no such pipe it lines its shaft up with a neighbouring shaft, or otherwise faces away from the player. Terminals and gauges attach to any adjacent tube cell; a compressor only feeds the pipe it clamps across its front.
+- **Placement:** Terminals orient toward a pipe when placed against one (or toward an adjacent pipe). A terminal stays upright with its door toward the player; if the pipe is on that side, the door moves to the next side clockwise. Wrench a terminal to turn its door (the pipe's side is skipped), or sneak-wrench to pick it up. The compressor faces a neighbouring pipe that runs across one of its sides, and its shaft runs through the two side faces parallel to that pipe; with no such pipe it lines its shaft up with a neighbouring shaft, or otherwise faces away from the player. Terminals attach to any adjacent glass pipe; a compressor only feeds the pipe it clamps across its front. A gauge lines up with the pipe it is placed against (or a neighbouring pipe pointing at it), otherwise with the clicked face; wrench it to turn it a quarter turn.
 - **Terminal filtering and behavior:** Right-click a terminal with a Create Package Filter (`create:package_filter`) to set its address filter from the filter item's address (`*` default, blank resets to `*`). Right-click with a package to insert it, empty-hand/shift-right-click to take one out. Terminals move Create packages only: arrivals are inserted into adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) or dropped if nothing accepts them.
 - **Terminal:** Package-only 9-slot buffer with a default address filter of `"*"` (matches all).
   - Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from the filter's address component; a blank address becomes `"*"`.
   - Right-click with a package to insert it into the buffer. Empty-hand right-click, or shift-right-click with any item, extracts the first non-empty buffered package stack to the player.
   - Every 10 ticks the terminal pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does **not** match its own address filter.
   - Every 10 ticks it dispatches one buffered package to the nearest other terminal whose address filter matches the package (`PackageItem.matchAddress`). On arrival the package is offered to adjacent Packagers first (which unwrap the box into their facing inventory), then other adjacent inventories; if nothing accepts it, the package is dropped as a Create `PackageEntity`.
-- **Gauge:** The `power` property (0-4) tracks density and is refreshed every 5 ticks. It is a visual indicator, not a redstone source.
+- **Gauge:** Measures its run's density every 5 ticks and syncs it to clients, where the needle eases toward `density / 10` and trembles at maximum. It is a visual indicator, not a redstone source. Terminals and compressors do not attach to a gauge, only to glass pipe, and a gauge carries no fluid.
 - **Packages in transit:** A journey carries a Create `PackageItem` stack; the visible object is a non-saved, non-interactable `PneumaticPackageEntity` rendered as a scaled Create package box sized to fit inside the tube. The journey data on the sending block entity is authoritative for payload and progress; the visual may be freely discarded and respawned from it. Journeys pause while their current or destination chunk is unloaded. Terminals do not create packages themselves—use Create's Packager (`create:packager`).
 
 ### Crafting recipes
 
-All recipes are shaped and use Create brass materials (`c:plates/brass`, `c:ingots/brass`).
+All recipes are shaped and use Create brass materials (`c:plates/brass`, `c:ingots/brass`) or Create parts.
 
 | Result | Ingredients | Pattern / notes |
 |---|---|---|
 | 4 × Pressurized Fluid Pipe | 2 brass plates + 1 brass ingot | `SIS` horizontally or `S`/`I`/`S` vertically |
 | 1 × Pneumatic Compressor | 2 brass plates + 2 Create shafts + 1 brass casing | `B`, `SCS`, `B` |
 | 1 × Pneumatic Terminal | 3 brass plates + 1 Create Package Frogport (`create:package_frogport`) + 1 brass ingot | `P`, `PFP`, `I` |
-| 1 × Pneumatic Gauge | 1 brass plate + 2 colorless glass blocks + 1 brass casing + 1 brass ingot | `P`, `GBG`, `I` |
+| 1 × Pneumatic Gauge | 2 Pressurized Fluid Pipes + 1 Create Stressometer or Speedometer | `PGP` horizontally or `P`/`G`/`P` vertically |
 
 There is no separate glass pipe or Pneumatic Carrier item/recipe: all pipe segments are the same straight brass glass tube, and packages come from Create's Packager.
 

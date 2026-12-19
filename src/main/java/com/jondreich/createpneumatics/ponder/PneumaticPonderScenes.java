@@ -4,6 +4,7 @@ import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
+import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -35,7 +36,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /**
  * Ponder tutorial scenes for the pneumatic blocks. The schematics only provide the checkerboard
  * base plate and scene bounds; every machine is placed in code at tick 0. Ponder levels are
- * client-side, so pressure visuals are driven by blockstate properties (gauge POWER) and the
+ * client-side, so gauge needles are driven by setting the shown pressure on the gauge and the
  * displayed package is a {@link PneumaticPackageEntity} animated along the tube.
  */
 public final class PneumaticPonderScenes {
@@ -83,10 +84,9 @@ public final class PneumaticPonderScenes {
         return terminal.setValue(PneumaticTerminalBlock.PORTS.get(side), true);
     }
 
-    private static BlockState gauge(int power, Direction facing) {
+    private static BlockState gauge(Direction.Axis axis) {
         return ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
-                .setValue(PneumaticGaugeBlock.FACING, facing)
-                .setValue(PneumaticGaugeBlock.POWER, power);
+                .setValue(PneumaticGaugeBlock.AXIS, axis);
     }
 
     private static BlockState motor(Direction facing) {
@@ -101,6 +101,14 @@ public final class PneumaticPonderScenes {
     }
 
     // ---- helpers ----------------------------------------------------------------------------
+
+    /** A pipe run along x at z=3 from x=1 to 5, with a gauge in it at x=4. */
+    private static void placeRunWithGauge(CreateSceneBuilder scene, SceneBuildingUtil util) {
+        for (int x = 1; x <= 5; x++) {
+            placeBox(scene, util, x, 1, 3, x == 4 ? gauge(Direction.Axis.X)
+                    : pipe(Direction.Axis.X, x > 1 && x != 5, x < 3));
+        }
+    }
 
     private static void placeBox(CreateSceneBuilder scene, SceneBuildingUtil util, int x, int y, int z, BlockState state) {
         BlockPos pos = util.grid().at(x, y, z);
@@ -131,12 +139,10 @@ public final class PneumaticPonderScenes {
                 be -> be.triggerEvent(PneumaticTerminalBlockEntity.DOOR_EVENT, 0));
     }
 
-    private static void setGauge(CreateSceneBuilder scene, BlockPos pos, int power) {
-        scene.world().modifyBlock(pos, state -> state.setValue(PneumaticGaugeBlock.POWER, power), false);
-    }
-
-    private static void setGauge(CreateSceneBuilder scene, SceneBuildingUtil util, int x, int y, int z, int power) {
-        setGauge(scene, util.grid().at(x, y, z), power);
+    /** Sets the AIR per pipe a gauge shows; its needle then eases there. */
+    private static void setGauge(CreateSceneBuilder scene, BlockPos pos, double airPerPipe) {
+        scene.world().modifyBlockEntity(pos, PneumaticGaugeBlockEntity.class,
+                be -> be.setDisplayedPressure(airPerPipe));
     }
 
     // ---- scenes -----------------------------------------------------------------------------
@@ -147,16 +153,13 @@ public final class PneumaticPonderScenes {
         basePlate(scene, 7);
 
         BlockPos compPos = util.grid().at(2, 1, 2);
-        BlockPos gaugePos = util.grid().at(4, 2, 3);
+        BlockPos gaugePos = util.grid().at(4, 1, 3);
         Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
 
         // The compressor sits behind the pipe run, facing it, with the motor driving its side shaft.
         placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
         placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, false));
-        for (int x = 1; x <= 5; x++) {
-            placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 1, x < 5));
-        }
-        placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
+        placeRunWithGauge(scene, util);
         scene.world().setKineticSpeed(kinetic, 0);
 
         show(scene, util, 2, 1, 2);
@@ -187,9 +190,7 @@ public final class PneumaticPonderScenes {
             scene.idle(4);
         }
         scene.world().modifyBlock(compPos, state -> state.setValue(PneumaticCompressorBlock.CLAMPED, true), false);
-        scene.idle(5);
-        show(scene, util, 4, 2, 3);
-        scene.idle(10);
+        scene.idle(15);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
@@ -209,12 +210,10 @@ public final class PneumaticPonderScenes {
                 .text("It also needs at least one adjacent block open to air");
         scene.idle(85);
 
-        setGauge(scene, gaugePos, 1);
-        scene.idle(15);
-        setGauge(scene, gaugePos, 2);
-        scene.idle(15);
         setGauge(scene, gaugePos, 3);
-        scene.idle(15);
+        scene.idle(20);
+        setGauge(scene, gaugePos, 6);
+        scene.idle(20);
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
@@ -223,7 +222,7 @@ public final class PneumaticPonderScenes {
         scene.idle(90);
 
         scene.world().setKineticSpeed(kinetic, 128);
-        setGauge(scene, gaugePos, 4);
+        setGauge(scene, gaugePos, 10);
         scene.idle(10);
         scene.overlay().showText(80)
                 .attachKeyFrame()
@@ -241,49 +240,54 @@ public final class PneumaticPonderScenes {
         basePlate(scene, 7);
 
         BlockPos compPos = util.grid().at(2, 1, 2);
-        BlockPos gaugePos = util.grid().at(4, 2, 3);
+        BlockPos gaugePos = util.grid().at(4, 1, 3);
         Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
 
         placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
         placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
-        for (int x = 1; x <= 5; x++) {
-            placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 1, x < 5));
-        }
-        placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
+        placeRunWithGauge(scene, util);
         scene.world().setKineticSpeed(kinetic, 0);
 
-        showRun(scene, util, 1, 1, 3, 5, Direction.DOWN);
-        scene.idle(8);
-        show(scene, util, 1, 1, 2);
-        show(scene, util, 2, 1, 2);
-        scene.idle(5);
-        show(scene, util, 4, 2, 3);
+        showRun(scene, util, 1, 1, 3, 3, Direction.DOWN);
+        show(scene, util, 5, 1, 3);
+        scene.idle(10);
+        show(scene, util, 4, 1, 3);
         scene.idle(10);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("The Pneumatic Gauge attaches to any pipe block and reads the run's pressure");
+                .text("The Pneumatic Gauge is a section of pipe: packages pass through it and it joins the run's pressure");
         scene.idle(90);
 
+        scene.overlay().showText(80)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(gaugePos))
+                .text("Like pipes, it only connects along its axis");
+        scene.idle(85);
+
+        show(scene, util, 1, 1, 2);
+        show(scene, util, 2, 1, 2);
+        scene.idle(10);
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(util.vector().topOf(gaugePos))
-                .text("Its dial has five bands: empty, below minimum, low, good and maximum");
-        scene.idle(20);
-        for (int power = 1; power <= 4; power++) {
-            setGauge(scene, gaugePos, power);
-            scene.idle(18);
-        }
-        scene.idle(50);
-
+                .pointAt(util.vector().blockSurface(gaugePos, Direction.NORTH))
+                .text("Its needle shows how much air the run holds, from empty to maximum pressure");
+        scene.idle(10);
         scene.world().setKineticSpeed(kinetic, 64);
         scene.effects().indicateSuccess(compPos);
-        setGauge(scene, gaugePos, 2);
+        for (double air = 2; air <= 10; air += 2) {
+            setGauge(scene, gaugePos, air);
+            scene.idle(18);
+        }
         scene.idle(15);
+
         setGauge(scene, gaugePos, 4);
+        scene.idle(25);
+        setGauge(scene, gaugePos, 10);
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
@@ -311,7 +315,6 @@ public final class PneumaticPonderScenes {
         }
         placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
         placeBox(scene, util, 6, 1, 3, terminal(Direction.WEST));
-        placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
 
         showRun(scene, util, 2, 1, 3, 5, Direction.WEST);
         scene.idle(10);
@@ -350,15 +353,13 @@ public final class PneumaticPonderScenes {
 
         show(scene, util, 2, 1, 2);
         show(scene, util, 6, 1, 3);
-        scene.idle(5);
-        show(scene, util, 4, 2, 3);
         scene.idle(10);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(4, 1, 3))
-                .text("Terminals and gauges attach to any pipe block; compressors clamp a pipe running across their front");
+                .text("Terminals attach to any pipe block; compressors clamp a pipe running across their front");
         scene.idle(90);
 
         scene.overlay().showText(85)

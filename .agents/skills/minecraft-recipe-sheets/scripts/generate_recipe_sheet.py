@@ -613,21 +613,25 @@ def build_entries_for(rid, entries, renderer, icon_for, item_name, slot_icon_siz
     for pattern, key, count, f in entries:
         for sym, spec in key.items():
             ck = json.dumps(spec, sort_keys=True)
-            ic = icon_for(spec)
+            # A list of alternatives shows the first one's icon and names them all.
+            options = spec if isinstance(spec, list) else [spec]
+            ic = icon_for(options[0])
             icons[sym] = ic
             icons["spec:" + ck] = ic
             if ck not in seen:
                 seen.add(ck)
-                if "item" in spec:
-                    iid = spec["item"]
-                    label = item_name(iid)
-                    sub = iid
-                else:
-                    tag = spec["tag"]
-                    resolved = renderer.resolve_tag(tag)
-                    label = item_name(resolved) if resolved else tag
-                    sub = "#" + tag
-                legend.append((ck, ic, label, sub))
+                labels, subs = [], []
+                for option in options:
+                    if "item" in option:
+                        iid = option["item"]
+                        labels.append(item_name(iid))
+                        subs.append(iid)
+                    else:
+                        tag = option["tag"]
+                        resolved = renderer.resolve_tag(tag)
+                        labels.append(item_name(resolved) if resolved else tag)
+                        subs.append("#" + tag)
+                legend.append((ck, ic, " or ".join(labels), " / ".join(subs)))
     return icons, legend
 
 

@@ -21,9 +21,9 @@ import java.util.function.Predicate;
 /**
  * Connected component of pressurized tubes ("a run") plus route finding for carriers.
  *
- * <p>Pipes are our straight brass glass pipe ({@code pressurized_fluid_pipe}), which only joins other
- * pipe segments along its axis. Other machines (compressor, terminal, gauge) clamp onto any
- * adjacent pipe cell; they are not part of the pipe graph themselves.
+ * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}) and the
+ * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals and compressors
+ * clamp onto an adjacent glass pipe; they are not part of the graph themselves.
  */
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
@@ -54,17 +54,27 @@ public final class PneumaticNetwork {
         return isPipe(level.getBlockState(pos));
     }
 
-    /** Whether a straight pipe runs along the given direction's axis. */
+    /** A cell of a run: a glass pipe or an inline gauge. Both carry packages and hold pressure. */
+    public static boolean isTube(BlockState state) {
+        return isPipe(state) || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
+    }
+
+    public static boolean isTube(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return false;
+        return isTube(level.getBlockState(pos));
+    }
+
+    /** Whether a straight tube cell runs along the given direction's axis. */
     public static boolean pipeConnectsTo(BlockState state, Direction direction) {
-        return isPipe(state) && state.getValue(RotatedPillarBlock.AXIS) == direction.getAxis();
+        return isTube(state) && state.getValue(RotatedPillarBlock.AXIS) == direction.getAxis();
     }
 
     /**
-     * Scan the connected pipe run containing {@code start}. Returns {@code null} when start is not
-     * one of our pipes. The walk is capped at {@link PneumaticConstants#MAX_ROUTE_LENGTH} cells.
+     * Scan the connected run containing {@code start}. Returns {@code null} when start is not
+     * a tube cell. The walk is capped at {@link PneumaticConstants#MAX_ROUTE_LENGTH} cells.
      */
     public static Network scan(ServerLevel level, BlockPos start) {
-        if (!level.isLoaded(start) || !isPipe(level, start)) return null;
+        if (!level.isLoaded(start) || !isTube(level, start)) return null;
 
         List<BlockPos> pipes = new ArrayList<>();
         Set<BlockPos> visited = new HashSet<>();
@@ -85,7 +95,7 @@ public final class PneumaticNetwork {
                 BlockPos next = pos.relative(direction);
                 if (visited.contains(next) || !level.isLoaded(next)) continue;
                 BlockState nextState = level.getBlockState(next);
-                if (!isPipe(nextState)) continue;
+                if (!isTube(nextState)) continue;
                 if (!pipeConnectsTo(nextState, direction.getOpposite())) continue;
                 visited.add(next);
                 queue.add(next);
@@ -143,7 +153,7 @@ public final class PneumaticNetwork {
             for (Direction direction : Direction.values()) {
                 BlockPos neighbor = pos.relative(direction);
                 if (!level.isLoaded(neighbor)) continue;
-                if (isPipe(level, neighbor)) continue;
+                if (isTube(level, neighbor)) continue;
                 if (neighbor.equals(sourceDevice)) continue;
                 if (!destinationTest.test(neighbor)) continue;
                 List<BlockPos> path = new ArrayList<>();
@@ -162,7 +172,7 @@ public final class PneumaticNetwork {
                 BlockPos next = pos.relative(direction);
                 if (visited.contains(next) || !level.isLoaded(next)) continue;
                 BlockState nextState = level.getBlockState(next);
-                if (!isPipe(nextState)) continue;
+                if (!isTube(nextState)) continue;
                 if (!pipeConnectsTo(nextState, direction.getOpposite())) continue;
                 visited.add(next);
                 parent.put(next, pos);

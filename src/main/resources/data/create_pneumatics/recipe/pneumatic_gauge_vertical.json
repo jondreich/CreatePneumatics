@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": { "item": "create_pneumatics:pressurized_fluid_pipe" },
+    "G": [{ "item": "create:stressometer" }, { "item": "create:speedometer" }]
+  },
+  "pattern": ["P", "G", "P"],
+  "result": { "count": 1, "id": "create_pneumatics:pneumatic_gauge" }
+}

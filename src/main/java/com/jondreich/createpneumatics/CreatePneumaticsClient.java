@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics;
 
 import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
+import com.jondreich.createpneumatics.client.PneumaticGaugeRenderer;
 import com.jondreich.createpneumatics.client.PneumaticPackageRenderer;
 import com.jondreich.createpneumatics.client.PneumaticCompressorClient;
 import com.jondreich.createpneumatics.client.PneumaticTerminalClient;
@@ -54,9 +55,10 @@ public class CreatePneumaticsClient {
                     (location, model) -> new BrassPipeAttachmentModel(model, ao));
     }
 
-    /** Renders the fluid inside the pipe. */
+    /** Renders the fluid inside the pipe, the gauge dials and travelling packages. */
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.PRESSURIZED_FLUID_PIPE.get(), TransparentStraightPipeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.PNEUMATIC_GAUGE.get(), PneumaticGaugeRenderer::new);
         event.registerEntityRenderer(ModEntities.PNEUMATIC_PACKAGE.get(), PneumaticPackageRenderer::new);
     }
 }
