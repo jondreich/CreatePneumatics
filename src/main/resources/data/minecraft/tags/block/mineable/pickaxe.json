@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "create_pneumatics:pressurized_fluid_pipe"
+    "create_pneumatics:pressurized_fluid_pipe",
+    "create_pneumatics:pneumatic_compressor",
+    "create_pneumatics:pneumatic_terminal",
+    "create_pneumatics:pneumatic_gauge"
   ]
 }

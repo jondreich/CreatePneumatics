@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics;
 
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.jondreich.createpneumatics.registry.ModEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.jondreich.createpneumatics.registry.ModCreativeTabs;
 import com.jondreich.createpneumatics.registry.ModItems;
@@ -23,6 +24,7 @@ public class CreatePneumatics {
     public CreatePneumatics(IEventBus modEventBus, ModContainer modContainer) {
         ModBlocks.register(modEventBus);
         ModBlockEntities.register(modEventBus);
+        ModEntities.register(modEventBus);
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         LOGGER.info("Create Pneumatics initialized");

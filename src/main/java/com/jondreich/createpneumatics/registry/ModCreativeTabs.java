@@ -16,7 +16,12 @@ public final class ModCreativeTabs {
             CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + CreatePneumatics.MODID))
                     .icon(() -> ModItems.PRESSURIZED_FLUID_PIPE.get().getDefaultInstance())
-                    .displayItems((params, output) -> output.accept(ModItems.PRESSURIZED_FLUID_PIPE.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(ModItems.PRESSURIZED_FLUID_PIPE.get());
+                        output.accept(ModItems.PNEUMATIC_COMPRESSOR.get());
+                        output.accept(ModItems.PNEUMATIC_TERMINAL.get());
+                        output.accept(ModItems.PNEUMATIC_GAUGE.get());
+                    })
                     .build());
 
     private ModCreativeTabs() {}

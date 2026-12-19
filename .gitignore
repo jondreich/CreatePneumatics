@@ -41,3 +41,6 @@ repo/
 
 ### Local tool binaries (HeadlessMc MCP, etc.) ###
 .tools/
+
+### Pi harness local state ###
+.pi/

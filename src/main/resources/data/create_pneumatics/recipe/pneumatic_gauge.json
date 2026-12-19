@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": { "tag": "c:plates/brass" },
+    "G": { "tag": "c:glass_blocks/colorless" },
+    "B": { "item": "create:brass_casing" },
+    "I": { "tag": "c:ingots/brass" }
+  },
+  "pattern": [" P ", "GBG", " I "],
+  "result": { "count": 1, "id": "create_pneumatics:pneumatic_gauge" }
+}

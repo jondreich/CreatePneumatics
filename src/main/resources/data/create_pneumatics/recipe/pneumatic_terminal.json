@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "c:plates/brass"
+    },
+    "I": {
+      "tag": "c:ingots/brass"
+    },
+    "F": {
+      "item": "create:package_frogport"
+    }
+  },
+  "pattern": [
+    " P ",
+    "PFP",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_pneumatics:pneumatic_terminal"
+  }
+}

@@ -12,6 +12,16 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> PRESSURIZED_FLUID_PIPE =
             ITEMS.registerSimpleBlockItem(ModBlocks.PRESSURIZED_FLUID_PIPE);
 
+    public static final DeferredItem<BlockItem> PNEUMATIC_COMPRESSOR =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_COMPRESSOR);
+
+
+    public static final DeferredItem<BlockItem> PNEUMATIC_TERMINAL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_TERMINAL);
+
+    public static final DeferredItem<BlockItem> PNEUMATIC_GAUGE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_GAUGE);
+
     private ModItems() {}
 
     public static void register(IEventBus modEventBus) {
