@@ -3,6 +3,7 @@ package com.jondreich.createpneumatics.registry;
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticFunnelBlockEntity;
+import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.simibubi.create.api.stress.BlockStressValues;
@@ -49,6 +50,11 @@ public final class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("pneumatic_terminal", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new PneumaticTerminalBlockEntity(ModBlockEntities.PNEUMATIC_TERMINAL.get(), pos, state),
                     ModBlocks.PNEUMATIC_TERMINAL.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PneumaticGaugeBlockEntity>> PNEUMATIC_GAUGE =
+            BLOCK_ENTITY_TYPES.register("pneumatic_gauge", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new PneumaticGaugeBlockEntity(ModBlockEntities.PNEUMATIC_GAUGE.get(), pos, state),
+                    ModBlocks.PNEUMATIC_GAUGE.get()).build(null));
 
     private ModBlockEntities() {}
 

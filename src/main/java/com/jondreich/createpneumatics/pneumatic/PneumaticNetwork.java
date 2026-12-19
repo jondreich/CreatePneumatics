@@ -185,6 +185,7 @@ public final class PneumaticNetwork {
     public static boolean isPneumaticMachine(BlockState state) {
         return state.is(ModBlocks.PNEUMATIC_COMPRESSOR.get())
                 || state.is(ModBlocks.PNEUMATIC_FUNNEL.get())
-                || state.is(ModBlocks.PNEUMATIC_TERMINAL.get());
+                || state.is(ModBlocks.PNEUMATIC_TERMINAL.get())
+                || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
     }
 }

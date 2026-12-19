@@ -3,6 +3,7 @@ package com.jondreich.createpneumatics.registry;
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticFunnelBlock;
+import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
 import com.jondreich.createpneumatics.block.PressurizedGlassFluidPipeBlock;
@@ -42,6 +43,9 @@ public final class ModBlocks {
 
     public static final DeferredBlock<PneumaticTerminalBlock> PNEUMATIC_TERMINAL =
             BLOCKS.register("pneumatic_terminal", () -> new PneumaticTerminalBlock(brassMachine()));
+
+    public static final DeferredBlock<PneumaticGaugeBlock> PNEUMATIC_GAUGE =
+            BLOCKS.register("pneumatic_gauge", () -> new PneumaticGaugeBlock(brassMachine()));
 
     private ModBlocks() {}
 

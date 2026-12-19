@@ -7,5 +7,6 @@
   "block.create_pneumatics.pneumatic_funnel": "Pneumatic Funnel",
   "block.create_pneumatics.pneumatic_terminal": "Pneumatic Terminal",
   "item.create_pneumatics.pneumatic_carrier": "Pneumatic Carrier",
-  "item.create_pneumatics.pneumatic_carrier.tooltip": "Carries items through pressurized brass tubes."
+  "item.create_pneumatics.pneumatic_carrier.tooltip": "Carries items through pressurized brass tubes.",
+  "block.create_pneumatics.pneumatic_gauge": "Pneumatic Gauge"
 }
