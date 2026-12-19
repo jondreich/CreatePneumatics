@@ -197,11 +197,7 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
     public void destroy() {
         if (level instanceof ServerLevel serverLevel) {
             for (PneumaticTransport.Journey journey : journeys) {
-                int id = journey.carrierEntityId();
-                if (id >= 0) {
-                    Entity entity = serverLevel.getEntity(id);
-                    if (entity != null) entity.discard();
-                }
+                journey.discard(serverLevel);
                 ItemStack payload = journey.payload();
                 if (!payload.isEmpty()) {
                     Block.popResource(serverLevel, worldPosition, payload.copy());

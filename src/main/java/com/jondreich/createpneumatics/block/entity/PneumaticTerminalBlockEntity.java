@@ -20,7 +20,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -318,7 +317,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     public void destroy() {
         if (level instanceof ServerLevel serverLevel) {
             for (PneumaticTransport.Journey journey : journeys) {
-                discardCarrier(serverLevel, journey);
+                journey.discard(serverLevel);
                 ItemStack payload = journey.payload();
                 if (!payload.isEmpty()) {
                     Block.popResource(serverLevel, worldPosition, payload.copy());
@@ -335,12 +334,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         super.destroy();
     }
 
-    private static void discardCarrier(ServerLevel serverLevel, PneumaticTransport.Journey journey) {
-        int id = journey.carrierEntityId();
-        if (id < 0) return;
-        Entity entity = serverLevel.getEntity(id);
-        if (entity != null) entity.discard();
-    }
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
