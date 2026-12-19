@@ -12,7 +12,10 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.simibubi.create.AllItems;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import com.simibubi.create.content.logistics.box.PackageEntity;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -30,10 +33,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+import java.util.List;
 
 @GameTestHolder(CreatePneumatics.MODID)
 @PrefixGameTestTemplate(false)
@@ -148,17 +156,26 @@ public class PneumaticEdgeCaseGameTests {
         helper.setBlock(chest, Blocks.CHEST);
 
         PneumaticFunnelBlockEntity be = helper.getBlockEntity(funnel);
-        be.getFiltering().setFilter(new ItemStack(Items.DIAMOND));
+        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
+        PackageItem.addAddress(filter, "iron");
+        if (!be.getFiltering().setFilter(filter))
+            helper.fail("Could not set the funnel's package address filter", funnel);
 
-        boolean rejected = be.receiveCarrier(new ItemStack(Items.IRON_INGOT));
-        if (rejected) helper.fail("Filtered-out iron payload should be rejected", funnel);
-        if (countChest(helper, chest, Items.IRON_INGOT) != 0)
-            helper.fail("Rejected iron payload must not enter the chest", chest);
+        ItemStack goldPackage = PackageItem.containing(List.of(new ItemStack(Items.GOLD_INGOT, 1)));
+        PackageItem.addAddress(goldPackage, "gold");
+        boolean rejected = be.receiveCarrier(goldPackage);
+        if (rejected) helper.fail("Filtered-out gold-addressed package should be rejected", funnel);
+        if (countChestPackages(helper, chest) != 0)
+            helper.fail("Rejected package must not enter the chest", chest);
 
-        boolean accepted = be.receiveCarrier(new ItemStack(Items.DIAMOND));
-        if (!accepted) helper.fail("Matching diamond payload should be accepted", funnel);
-        if (countChest(helper, chest, Items.DIAMOND) != 1)
-            helper.fail("Accepted diamond payload did not enter the chest", chest);
+        ItemStack ironPackage = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 1)));
+        PackageItem.addAddress(ironPackage, "iron");
+        boolean accepted = be.receiveCarrier(ironPackage);
+        if (!accepted) helper.fail("Matching iron-addressed package should be accepted", funnel);
+        if (countChestPackageAddress(helper, chest, "iron") != 1)
+            helper.fail("Accepted iron-addressed package did not enter the chest", chest);
+        if (countChestPackages(helper, chest) != 1)
+            helper.fail("Chest should contain exactly the accepted package", chest);
 
         helper.succeed();
     }
@@ -171,6 +188,7 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos pipe2 = new BlockPos(3, 1, 1);
         BlockPos pipe3 = new BlockPos(4, 1, 1);
         BlockPos destTerminal = new BlockPos(5, 1, 1);
+        BlockPos destChest = new BlockPos(5, 1, 2);
 
         helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
@@ -179,6 +197,7 @@ public class PneumaticEdgeCaseGameTests {
         helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
         helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+        helper.setBlock(destChest, Blocks.CHEST);
 
         ServerLevel level = helper.getLevel();
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
@@ -190,17 +209,18 @@ public class PneumaticEdgeCaseGameTests {
         data.setAir(network, startingAir);
 
         PneumaticTerminalBlockEntity sourceBe = helper.getBlockEntity(sourceTerminal);
-        PneumaticTerminalBlockEntity destBe = helper.getBlockEntity(destTerminal);
-        sourceBe.getItemHandler(null).setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 2));
+        ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 2)));
+        PackageItem.addAddress(box, "iron");
+        sourceBe.getItemHandler(null).setStackInSlot(0, box);
 
         int routeBlocks = 3;
         double expectedRemaining = PneumaticMath.afterTrip(startingAir, routeBlocks);
 
         helper.succeedWhen(() -> {
             if (!sourceBe.getItemHandler(null).getStackInSlot(0).isEmpty())
-                helper.fail("Terminal A still holds its items", sourceTerminal);
-            if (countHandler(destBe.getItemHandler(null), Items.IRON_INGOT) < 2)
-                helper.fail("Terminal B has not received the carrier payload yet", destTerminal);
+                helper.fail("Terminal A still holds its package", sourceTerminal);
+            if (countChestPackageAddress(helper, destChest, "iron") < 1)
+                helper.fail("Terminal B has not delivered the package to its chest yet", destChest);
             double air = data.getAir(network);
             if (Math.abs(air - expectedRemaining) > EPS)
                 helper.fail("Expected AIR " + expectedRemaining + " after one " + routeBlocks
@@ -246,7 +266,10 @@ public class PneumaticEdgeCaseGameTests {
         });
     }
 
-    /** Right-clicking a terminal inserts held items and empty-hand use extracts them. */
+    /**
+     * Right-clicking a terminal with a package inserts it, empty-hand use extracts it, and a
+     * package filter item right-click configures the terminal's address filter.
+     */
     @GameTest(template = "empty")
     public static void terminalClickInsertsAndExtracts(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
@@ -255,25 +278,52 @@ public class PneumaticEdgeCaseGameTests {
 
         PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(pos);
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+        ItemStack packageStack = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 3)));
+        PackageItem.addAddress(packageStack, "alpha");
+        player.setItemInHand(InteractionHand.MAIN_HAND, packageStack.copy());
 
         helper.useBlock(pos, player);
-        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 3)
-            helper.fail("Right-click should insert 3 iron ingots into the terminal, got "
-                    + countHandler(terminal.getItemHandler(null), Items.IRON_INGOT), pos);
+        ItemStack buffered = findPackageInHandler(terminal.getItemHandler(null), "alpha");
+        if (buffered.isEmpty())
+            helper.fail("Right-click should insert the package into the terminal buffer", pos);
+        if (countHandlerPackages(terminal.getItemHandler(null)) != 1)
+            helper.fail("Terminal buffer should contain exactly one package after insertion", pos);
+        if (countPackageContents(buffered, Items.IRON_INGOT) != 3)
+            helper.fail("Inserted package should contain 3 iron ingots", pos);
+
+        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
+        PackageItem.addAddress(filter, "alpha");
+        player.setItemInHand(InteractionHand.MAIN_HAND, filter);
+        helper.useBlock(pos, player);
+        if (!"alpha".equals(terminal.getAddressFilter()))
+            helper.fail("Right-click with an alpha package filter should set address filter to alpha, got "
+                    + terminal.getAddressFilter(), pos);
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         helper.useBlock(pos, player);
-        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 0)
+        if (countHandlerPackages(terminal.getItemHandler(null)) != 0)
             helper.fail("Empty-hand right-click should extract the terminal buffer", pos);
-        if (countPlayerItem(player, Items.IRON_INGOT) != 3)
-            helper.fail("Extracted items should be placed in the player's inventory, got "
-                    + countPlayerItem(player, Items.IRON_INGOT));
+        ItemStack extracted = findPackageInPlayer(player, "alpha");
+        if (extracted.isEmpty())
+            helper.fail("Extracted package should be placed in the player's inventory", pos);
+        else if (countPackageContents(extracted, Items.IRON_INGOT) != 3)
+            helper.fail("Extracted package should still contain 3 iron ingots", pos);
+
+        ItemStack blankFilter = new ItemStack(AllItems.PACKAGE_FILTER.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, blankFilter);
+        helper.useBlock(pos, player);
+        if (!"*".equals(terminal.getAddressFilter()))
+            helper.fail("Right-click with a blank package filter should reset address filter to *, got "
+                    + terminal.getAddressFilter(), pos);
 
         helper.succeed();
     }
 
-    /** A full terminal rejects a carrier payload instead of voiding or duplicating it. */
+    /**
+     * A full terminal buffer rejects additional package inserts, rejects non-package carrier
+     * payloads, and never overwrites its contents. A package arriving with nowhere to go is
+     * dropped as a Create package entity rather than voided or duplicated.
+     */
     @GameTest(template = "empty")
     public static void terminalRejectsCarrierWhenFull(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
@@ -281,16 +331,42 @@ public class PneumaticEdgeCaseGameTests {
                 .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
 
         PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(pos);
-        for (int slot = 0; slot < terminal.getItemHandler(null).getSlots(); slot++) {
-            terminal.getItemHandler(null).setStackInSlot(slot, new ItemStack(Items.STONE, 64));
+        int slots = terminal.getItemHandler(null).getSlots();
+        for (int slot = 0; slot < slots; slot++) {
+            ItemStack filler = PackageItem.containing(List.of(new ItemStack(Items.STONE, 64)));
+            PackageItem.addAddress(filler, "filler");
+            terminal.getItemHandler(null).setStackInSlot(slot, filler);
         }
+        if (countHandlerPackages(terminal.getItemHandler(null)) != slots)
+            helper.fail("Terminal buffer should be full of packages", pos);
 
-        boolean accepted = terminal.receiveCarrier(new ItemStack(Items.IRON_INGOT, 4));
-        if (accepted) helper.fail("Full terminal should reject a carrier payload", pos);
-        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 0)
-            helper.fail("Rejected payload must not appear in the terminal", pos);
-        if (countHandler(terminal.getItemHandler(null), Items.STONE) != 9 * 64)
-            helper.fail("Rejected payload must not displace existing terminal contents", pos);
+        ItemStack overflow = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 4)));
+        PackageItem.addAddress(overflow, "overflow");
+        ItemStack insertRemainder = ItemHandlerHelper.insertItemStacked(
+                terminal.getItemHandler(null), overflow.copy(), true);
+        if (insertRemainder.isEmpty())
+            helper.fail("Full terminal buffer should reject an additional package insert", pos);
+        if (countPackageAddressInHandler(terminal.getItemHandler(null), "overflow") != 0)
+            helper.fail("Rejected package must not appear in the terminal buffer", pos);
+        if (countPackageAddressInHandler(terminal.getItemHandler(null), "filler") != slots)
+            helper.fail("Rejected package must not displace existing terminal contents", pos);
+
+        boolean nonPackageAccepted = terminal.receiveCarrier(new ItemStack(Items.IRON_INGOT, 4));
+        if (nonPackageAccepted)
+            helper.fail("Terminal should reject non-package carrier payloads", pos);
+
+        int droppedBefore = countPackageEntitiesNear(helper, pos, "overflow");
+        boolean accepted = terminal.receiveCarrier(overflow.copy());
+        if (!accepted)
+            helper.fail("Terminal should handle a package carrier with no destination inventory", pos);
+        if (countPackageAddressInHandler(terminal.getItemHandler(null), "overflow") != 0)
+            helper.fail("Received package must not be inserted into a full terminal buffer", pos);
+        if (countPackageAddressInHandler(terminal.getItemHandler(null), "filler") != slots)
+            helper.fail("Received package must not displace existing terminal contents", pos);
+        int droppedAfter = countPackageEntitiesNear(helper, pos, "overflow");
+        if (droppedAfter != droppedBefore + 1)
+            helper.fail("Unplaceable package should be dropped as a PackageEntity instead of voided", pos);
+        discardPackageEntitiesNear(helper, pos, "overflow");
 
         helper.succeed();
     }
@@ -302,8 +378,7 @@ public class PneumaticEdgeCaseGameTests {
                 "pneumatic_compressor",
                 "pneumatic_funnel",
                 "pneumatic_terminal",
-                "pneumatic_gauge",
-                "pneumatic_carrier"
+                "pneumatic_gauge"
         };
         for (String id : recipeIds) {
             ResourceLocation key = ResourceLocation.fromNamespaceAndPath(CreatePneumatics.MODID, id);
@@ -321,31 +396,88 @@ public class PneumaticEdgeCaseGameTests {
             helper.fail("Pipe did not visually connect " + towards + " to the " + machineName + ": " + state, pipePos);
     }
 
-    private static int countChest(GameTestHelper helper, BlockPos chestPos, Item item) {
+    private static int countChestPackages(GameTestHelper helper, BlockPos chestPos) {
         ChestBlockEntity chest = helper.getBlockEntity(chestPos);
         int count = 0;
         for (int slot = 0; slot < chest.getContainerSize(); slot++) {
             ItemStack stack = chest.getItem(slot);
-            if (stack.is(item)) count += stack.getCount();
+            if (PackageItem.isPackage(stack)) count += stack.getCount();
         }
         return count;
     }
 
-    private static int countHandler(net.neoforged.neoforge.items.IItemHandler handler, Item item) {
+    private static int countChestPackageAddress(GameTestHelper helper, BlockPos chestPos, String address) {
+        ChestBlockEntity chest = helper.getBlockEntity(chestPos);
+        int count = 0;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack)))
+                count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countHandlerPackages(IItemHandler handler) {
         int count = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
+            if (PackageItem.isPackage(stack)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countPackageAddressInHandler(IItemHandler handler, String address) {
+        int count = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack)))
+                count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static ItemStack findPackageInHandler(IItemHandler handler, String address) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack))) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static ItemStack findPackageInPlayer(Player player, String address) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack))) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static int countPackageContents(ItemStack box, Item item) {
+        if (!PackageItem.isPackage(box)) return 0;
+        IItemHandler contents = PackageItem.getContents(box);
+        int count = 0;
+        for (int slot = 0; slot < contents.getSlots(); slot++) {
+            ItemStack stack = contents.getStackInSlot(slot);
             if (stack.is(item)) count += stack.getCount();
         }
         return count;
     }
 
-    private static int countPlayerItem(Player player, Item item) {
+    private static int countPackageEntitiesNear(GameTestHelper helper, BlockPos relativePos, String address) {
+        BlockPos abs = helper.absolutePos(relativePos);
+        AABB area = new AABB(abs).inflate(2);
         int count = 0;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.is(item)) count += stack.getCount();
+        for (PackageEntity entity : helper.getLevel().getEntitiesOfClass(PackageEntity.class, area)) {
+            if (address.equals(PackageItem.getAddress(entity.getBox()))) count++;
         }
         return count;
+    }
+
+    private static void discardPackageEntitiesNear(GameTestHelper helper, BlockPos relativePos, String address) {
+        BlockPos abs = helper.absolutePos(relativePos);
+        AABB area = new AABB(abs).inflate(2);
+        for (PackageEntity entity : helper.getLevel().getEntitiesOfClass(PackageEntity.class, area)) {
+            if (address.equals(PackageItem.getAddress(entity.getBox()))) entity.discard();
+        }
     }
 }

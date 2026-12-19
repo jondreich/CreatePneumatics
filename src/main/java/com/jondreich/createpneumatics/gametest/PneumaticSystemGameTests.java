@@ -11,11 +11,14 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.AllItems;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -27,13 +30,15 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.List;
+
 @GameTestHolder(CreatePneumatics.MODID)
 @PrefixGameTestTemplate(false)
 public class PneumaticSystemGameTests {
 
     /**
-     * Chest -> EXTRACT funnel (iron filter) -> brass pipes -> INSERT funnel -> chest.
-     * Iron ingots travel; filtered-out gold stays behind; pressure is spent from the run.
+     * Chest -> EXTRACT funnel (iron address filter) -> brass pipes -> INSERT funnel -> chest.
+     * The iron-addressed package travels; the gold-addressed package stays behind; pressure is spent.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
     public static void funnelFiltersAndMovesItemsThroughTubes(GameTestHelper helper) {
@@ -59,11 +64,18 @@ public class PneumaticSystemGameTests {
 
         ServerLevel level = helper.getLevel();
         ChestBlockEntity source = helper.getBlockEntity(sourceChest);
-        source.setItem(0, new ItemStack(Items.IRON_INGOT, 2));
-        source.setItem(1, new ItemStack(Items.GOLD_INGOT, 2));
+        ItemStack ironPackage = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 2)));
+        PackageItem.addAddress(ironPackage, "iron");
+        ItemStack goldPackage = PackageItem.containing(List.of(new ItemStack(Items.GOLD_INGOT, 2)));
+        PackageItem.addAddress(goldPackage, "gold");
+        source.setItem(0, ironPackage);
+        source.setItem(1, goldPackage);
 
         PneumaticFunnelBlockEntity extractBe = helper.getBlockEntity(extractFunnel);
-        extractBe.getFiltering().setFilter(new ItemStack(Items.IRON_INGOT));
+        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
+        PackageItem.addAddress(filter, "iron");
+        if (!extractBe.getFiltering().setFilter(filter))
+            helper.fail("Could not set the funnel's package address filter", extractFunnel);
 
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
         if (network == null || network.pipeCount() != 3) helper.fail("Expected a 3-pipe run", pipe1);
@@ -73,20 +85,32 @@ public class PneumaticSystemGameTests {
         helper.succeedWhen(() -> {
             IItemHandler dest = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(destChest), null);
             if (dest == null) helper.fail("Destination chest has no item handler", destChest);
-            int iron = countItem(dest, Items.IRON_INGOT);
-            if (iron < 2) helper.fail("Expected 2 iron ingots in destination chest, got " + iron, destChest);
-            if (countItem(dest, Items.GOLD_INGOT) != 0) helper.fail("Filtered gold ingot reached destination", destChest);
-            if (countItem(level, helper.absolutePos(sourceChest), Items.GOLD_INGOT) < 2)
-                helper.fail("Gold ingot was incorrectly extracted", sourceChest);
             ChestBlockEntity destBe = helper.getBlockEntity(destChest);
-            if (destBe != null && countChest(destBe, Items.IRON_INGOT) < 2)
-                helper.fail("Chest contents do not match capability view", destChest);
+            ChestBlockEntity sourceBe = helper.getBlockEntity(sourceChest);
+            if (destBe == null || sourceBe == null) helper.fail("Chest block entity missing");
+
+            if (countPackageAddress(destBe, "iron") < 1)
+                helper.fail("Expected the iron-addressed package in the destination chest", destChest);
+            if (countPackageAddress(destBe, "gold") != 0)
+                helper.fail("Filtered gold-addressed package reached the destination", destChest);
+            if (countPackageAddress(sourceBe, "gold") < 1)
+                helper.fail("Gold-addressed package was incorrectly extracted", sourceChest);
+            if (countPackageAddress(sourceBe, "iron") != 0)
+                helper.fail("Iron-addressed package is still in the source chest", sourceChest);
+
+            ItemStack delivered = findPackage(destBe, "iron");
+            if (delivered.isEmpty() || !PackageItem.isPackage(delivered))
+                helper.fail("Destination chest item is not a Create package", destChest);
+            else if (countPackageContents(delivered, Items.IRON_INGOT) != 2)
+                helper.fail("Delivered package does not contain the 2 iron ingots", destChest);
+            if (countPackages(sourceBe) != 1)
+                helper.fail("Source chest should still contain exactly the gold package", sourceChest);
         });
     }
 
     /**
-     * Terminal A -> pipe run fed by a motor-driven compressor -> Terminal B.
-     * End-to-end: kinetic pressure generation, routing, carrier travel, terminal arrival.
+     * Terminal A -> pipe run fed by a motor-driven compressor -> Terminal B -> adjacent chest.
+     * End-to-end: kinetic pressure generation, routing, package travel, terminal delivery.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
     public static void terminalsExchangeItemsUsingCompressorPressure(GameTestHelper helper) {
@@ -98,6 +122,7 @@ public class PneumaticSystemGameTests {
         BlockPos pipe3 = new BlockPos(5, 1, 1);
         BlockPos terminalA = new BlockPos(4, 1, 0);
         BlockPos terminalB = new BlockPos(6, 1, 1);
+        BlockPos destChest = new BlockPos(6, 1, 2);
 
         helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.get().defaultBlockState()
                 .setValue(BlockStateProperties.FACING, Direction.EAST));
@@ -112,43 +137,76 @@ public class PneumaticSystemGameTests {
                 .setValue(PneumaticTerminalBlock.FACING, Direction.SOUTH));
         helper.setBlock(terminalB, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+        helper.setBlock(destChest, Blocks.CHEST);
 
         PneumaticTerminalBlockEntity beA = helper.getBlockEntity(terminalA);
         PneumaticTerminalBlockEntity beB = helper.getBlockEntity(terminalB);
-        beA.getItemHandler(null).setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 2));
+        ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 2)));
+        PackageItem.addAddress(box, "iron");
+        beA.getItemHandler(null).setStackInSlot(0, box);
 
         helper.succeedWhen(() -> {
             if (!beA.getItemHandler(null).getStackInSlot(0).isEmpty())
-                helper.fail("Terminal A still holds its items", terminalA);
-            int arrived = countHandler(beB.getItemHandler(null), Items.IRON_INGOT);
-            if (arrived < 2) helper.fail("Terminal B has only " + arrived + " iron ingots so far", terminalB);
+                helper.fail("Terminal A still holds its package", terminalA);
+            ChestBlockEntity destBe = helper.getBlockEntity(destChest);
+            if (destBe == null) helper.fail("Destination chest missing", destChest);
+            if (countPackageAddress(destBe, "iron") < 1)
+                helper.fail("Destination chest has not received the iron-addressed package yet", destChest);
+            ItemStack delivered = findPackage(destBe, "iron");
+            if (countPackageContents(delivered, Items.IRON_INGOT) != 2)
+                helper.fail("Delivered package does not contain the 2 iron ingots", destChest);
+            if (countPackages(beB.getItemHandler(null)) != 0)
+                helper.fail("Terminal B should deliver packages to its adjacent chest instead of buffering them", terminalB);
         });
     }
 
-    private static int countItem(IItemHandler handler, net.minecraft.world.item.Item item) {
+    private static ItemStack findPackage(ChestBlockEntity chest, String address) {
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack))) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static int countPackages(ChestBlockEntity chest) {
+        int count = 0;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (PackageItem.isPackage(stack)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countPackages(IItemHandler handler) {
+        int count = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (PackageItem.isPackage(stack)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countPackageAddress(ChestBlockEntity chest, String address) {
+        int count = 0;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack)))
+                count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countPackageContents(ItemStack box, Item item) {
+        if (!PackageItem.isPackage(box)) return 0;
+        return countItem(PackageItem.getContents(box), item);
+    }
+
+    private static int countItem(IItemHandler handler, Item item) {
         int count = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
             if (stack.is(item)) count += stack.getCount();
         }
         return count;
-    }
-
-    private static int countChest(ChestBlockEntity chest, net.minecraft.world.item.Item item) {
-        int count = 0;
-        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-            ItemStack stack = chest.getItem(slot);
-            if (stack.is(item)) count += stack.getCount();
-        }
-        return count;
-    }
-
-    private static int countHandler(IItemHandler handler, net.minecraft.world.item.Item item) {
-        return countItem(handler, item);
-    }
-
-    private static int countItem(ServerLevel level, BlockPos pos, net.minecraft.world.item.Item item) {
-        if (!(level.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return 0;
-        return countChest(chest, item);
     }
 }
