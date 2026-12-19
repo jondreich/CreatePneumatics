@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics.ponder;
 
+import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
@@ -63,9 +64,10 @@ public final class PneumaticPonderScenes {
                 .setValue(PressurizedFluidPipeBlock.POSITIVE, positive);
     }
 
-    private static BlockState compressor(Direction facing) {
+    private static BlockState compressor(Direction facing, boolean clamped) {
         return ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing)
+                .setValue(PneumaticCompressorBlock.CLAMPED, clamped);
     }
 
     private static BlockState terminal(Direction facing) {
@@ -130,22 +132,20 @@ public final class PneumaticPonderScenes {
         scene.title("pneumatic_compressor", "Compressing Air with Pneumatic Compressors");
         basePlate(scene, 7);
 
-        BlockPos motorPos = util.grid().at(1, 1, 3);
-        BlockPos compPos = util.grid().at(2, 1, 3);
+        BlockPos compPos = util.grid().at(2, 1, 2);
         BlockPos gaugePos = util.grid().at(4, 2, 3);
-        Selection kinetic = util.select().fromTo(1, 1, 3, 2, 1, 3);
+        Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
 
-        placeBox(scene, util, 1, 1, 3, motor(Direction.EAST));
-        placeBox(scene, util, 2, 1, 3, compressor(Direction.EAST));
-        placeBox(scene, util, 3, 1, 3, pipe(Direction.Axis.X, false, true));
-        placeBox(scene, util, 4, 1, 3, pipe(Direction.Axis.X, true, true));
-        placeBox(scene, util, 5, 1, 3, pipe(Direction.Axis.X, true, false));
+        // The compressor sits behind the pipe run, facing it, with the motor driving its side shaft.
+        placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
+        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, false));
+        for (int x = 1; x <= 5; x++) {
+            placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 1, x < 5));
+        }
         placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
         scene.world().setKineticSpeed(kinetic, 0);
 
-        show(scene, util, 1, 1, 3);
-        scene.idle(5);
-        show(scene, util, 2, 1, 3);
+        show(scene, util, 2, 1, 2);
         scene.idle(10);
 
         scene.overlay().showText(80)
@@ -155,6 +155,8 @@ public final class PneumaticPonderScenes {
                 .text("The Pneumatic Compressor turns rotational force into air pressure");
         scene.idle(85);
 
+        show(scene, util, 1, 1, 2, Direction.EAST);
+        scene.idle(10);
         scene.world().setKineticSpeed(kinetic, 64);
         scene.effects().indicateSuccess(compPos);
         scene.idle(10);
@@ -163,13 +165,14 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().blockSurface(compPos, Direction.WEST))
-                .text("It takes rotational force on the shaft at its back face");
+                .text("It takes rotational force from a shaft through either side");
         scene.idle(85);
 
-        for (int x = 3; x <= 5; x++) {
-            show(scene, util, x, 1, 3, Direction.WEST);
+        for (int x = 1; x <= 5; x++) {
+            show(scene, util, x, 1, 3, Direction.NORTH);
             scene.idle(4);
         }
+        scene.world().modifyBlock(compPos, state -> state.setValue(PneumaticCompressorBlock.CLAMPED, true), false);
         scene.idle(5);
         show(scene, util, 4, 2, 3);
         scene.idle(10);
@@ -177,8 +180,8 @@ public final class PneumaticPonderScenes {
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(util.vector().topOf(3, 1, 3))
-                .text("Its front face pushes pressure into an attached Pressurized Fluid Pipe run");
+                .pointAt(util.vector().topOf(2, 1, 3))
+                .text("It clamps onto a Pressurized Fluid Pipe running across its front, parallel to the shaft");
         scene.idle(90);
 
         scene.effects().emitParticles(util.vector().topOf(compPos).add(0, 0.5, 0),
@@ -188,7 +191,7 @@ public final class PneumaticPonderScenes {
         scene.overlay().showText(80)
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(util.vector().topOf(2, 2, 3))
+                .pointAt(util.vector().topOf(compPos))
                 .text("It also needs at least one adjacent block open to air");
         scene.idle(85);
 
@@ -223,25 +226,22 @@ public final class PneumaticPonderScenes {
         scene.title("pneumatic_gauge", "Reading Pressure with Pneumatic Gauges");
         basePlate(scene, 7);
 
-        BlockPos compPos = util.grid().at(2, 1, 3);
+        BlockPos compPos = util.grid().at(2, 1, 2);
         BlockPos gaugePos = util.grid().at(4, 2, 3);
-        Selection kinetic = util.select().fromTo(1, 1, 3, 2, 1, 3);
+        Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
 
-        placeBox(scene, util, 1, 1, 3, motor(Direction.EAST));
-        placeBox(scene, util, 2, 1, 3, compressor(Direction.EAST));
-        placeBox(scene, util, 3, 1, 3, pipe(Direction.Axis.X, false, true));
-        placeBox(scene, util, 4, 1, 3, pipe(Direction.Axis.X, true, true));
-        placeBox(scene, util, 5, 1, 3, pipe(Direction.Axis.X, true, false));
+        placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
+        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
+        for (int x = 1; x <= 5; x++) {
+            placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 1, x < 5));
+        }
         placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
         scene.world().setKineticSpeed(kinetic, 0);
 
-        show(scene, util, 1, 1, 3);
-        show(scene, util, 2, 1, 3);
+        showRun(scene, util, 1, 1, 3, 5, Direction.DOWN);
         scene.idle(8);
-        for (int x = 3; x <= 5; x++) {
-            show(scene, util, x, 1, 3, Direction.WEST);
-            scene.idle(4);
-        }
+        show(scene, util, 1, 1, 2);
+        show(scene, util, 2, 1, 2);
         scene.idle(5);
         show(scene, util, 4, 2, 3);
         scene.idle(10);
@@ -295,7 +295,7 @@ public final class PneumaticPonderScenes {
         for (int x = 2; x <= 5; x++) {
             placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 2, x < 5));
         }
-        placeBox(scene, util, 1, 1, 3, compressor(Direction.EAST));
+        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
         placeBox(scene, util, 6, 1, 3, terminal(Direction.WEST));
         placeBox(scene, util, 4, 2, 3, gauge(0, Direction.DOWN));
 
@@ -334,7 +334,7 @@ public final class PneumaticPonderScenes {
         scene.world().modifyBlock(turnPos, state -> pipe(Direction.Axis.X, true, true), false);
         scene.idle(10);
 
-        show(scene, util, 1, 1, 3);
+        show(scene, util, 2, 1, 2);
         show(scene, util, 6, 1, 3);
         scene.idle(5);
         show(scene, util, 4, 2, 3);
