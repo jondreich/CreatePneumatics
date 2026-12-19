@@ -1,0 +1,350 @@
+package com.jondreich.createpneumatics.gametest;
+
+import com.jondreich.createpneumatics.CreatePneumatics;
+import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
+import com.jondreich.createpneumatics.block.PneumaticFunnelBlock;
+import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
+import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
+import com.jondreich.createpneumatics.block.entity.PneumaticFunnelBlockEntity;
+import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
+import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
+import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
+import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(CreatePneumatics.MODID)
+@PrefixGameTestTemplate(false)
+public class PneumaticEdgeCaseGameTests {
+
+    private static final double EPS = 1.0e-6;
+
+    /** Boundary conditions of the pure pressure formulas. */
+    @GameTest(template = "empty")
+    public static void pressureMathEdgeCases(GameTestHelper helper) {
+        // fillTick clamps to run capacity.
+        double cap = PneumaticMath.capacity(3);
+        if (Math.abs(cap - 30.0) > EPS) helper.fail("Expected 3-pipe capacity 30, got " + cap);
+        double filled = PneumaticMath.fillTick(0.0, 3, 1.0, 1);
+        if (Math.abs(filled - 0.6) > EPS) helper.fail("Expected 0.6 AIR after one full-power tick on 3 pipes, got " + filled);
+        if (Math.abs(PneumaticMath.fillTick(29.5, 3, 1.0, 20) - cap) > EPS)
+            helper.fail("fillTick should clamp to capacity");
+        if (Math.abs(PneumaticMath.fillTick(cap, 3, 1.0, 20) - cap) > EPS)
+            helper.fail("fillTick should not exceed capacity from an already-full run");
+
+        // afterTrip floors at zero instead of going negative.
+        if (PneumaticMath.afterTrip(3.0, 10) != 0.0) helper.fail("afterTrip should floor at 0");
+        if (PneumaticMath.afterTrip(8.0, 3) != 0.0) helper.fail("afterTrip should floor at 0 at exact trip cost");
+        if (Math.abs(PneumaticMath.afterTrip(10.0, 3) - 2.0) > EPS)
+            helper.fail("Expected 2 AIR remaining from 10 after a 3-block trip, got " + PneumaticMath.afterTrip(10.0, 3));
+
+        // canAffordTrip requires both minimum density and enough total AIR.
+        if (PneumaticMath.canAffordTrip(19.0, 10, 0))
+            helper.fail("Trip should be unaffordable one AIR below minimum density");
+        if (!PneumaticMath.canAffordTrip(20.0, 10, 0))
+            helper.fail("Trip should be affordable at exactly minimum density and base cost");
+        if (PneumaticMath.canAffordTrip(8.0, 3, 5))
+            helper.fail("Trip should be unaffordable when total AIR is below trip cost despite sufficient density");
+        if (!PneumaticMath.canAffordTrip(10.0, 3, 5))
+            helper.fail("Trip should be affordable with exactly enough AIR for the cost");
+
+        // Compressor power fraction boundaries.
+        if (PneumaticMath.compressorPowerFraction(0.0) != 0.0)
+            helper.fail("Stopped compressor should have 0 power fraction");
+        if (PneumaticMath.compressorPowerFraction(64.0) != 0.5)
+            helper.fail("64 RPM should be half power, got " + PneumaticMath.compressorPowerFraction(64.0));
+        if (PneumaticMath.compressorPowerFraction(128.0) != 1.0)
+            helper.fail("128 RPM should be full power");
+        if (PneumaticMath.compressorPowerFraction(512.0) != 1.0)
+            helper.fail("Over-speed compressor should clamp to 1, got " + PneumaticMath.compressorPowerFraction(512.0));
+
+        // Carrier speed clamps above maximum density.
+        double overfull = PneumaticMath.carrierSpeed(200.0, 10);
+        if (overfull != PneumaticConstants.MAX_CARRIER_SPEED)
+            helper.fail("carrierSpeed should clamp to MAX_CARRIER_SPEED above max density, got " + overfull);
+        if (PneumaticMath.carrierSpeed(100.0, 10) != PneumaticConstants.MAX_CARRIER_SPEED)
+            helper.fail("Max density should give MAX_CARRIER_SPEED");
+        if (PneumaticMath.carrierSpeed(0.0, 10) != 0.0)
+            helper.fail("Empty run should give 0 carrier speed");
+
+        // A zero-block route still pays the base carrier cost.
+        if (PneumaticMath.tripCost(0) != PneumaticConstants.AIR_COST_PER_CARRIER)
+            helper.fail("Zero-block trip should cost base carrier cost, got " + PneumaticMath.tripCost(0));
+        if (PneumaticMath.tripCost(3) != PneumaticConstants.AIR_COST_PER_CARRIER + 3)
+            helper.fail("Unexpected 3-block trip cost: " + PneumaticMath.tripCost(3));
+
+        helper.succeed();
+    }
+
+    /** Wrenching a funnel toggles MODE while leaving FACING untouched. */
+    @GameTest(template = "empty")
+    public static void funnelWrenchTogglesModePreservingFacing(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
+                .setValue(PneumaticFunnelBlock.FACING, Direction.EAST)
+                .setValue(PneumaticFunnelBlock.MODE, PneumaticFunnelBlock.Mode.EXTRACT));
+
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        BlockPos absPos = helper.absolutePos(pos);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absPos), Direction.UP, absPos, false);
+        UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND, hit);
+
+        BlockState first = helper.getBlockState(pos);
+        if (!(first.getBlock() instanceof IWrenchable wrenchable)) {
+            helper.fail("Pneumatic funnel is not wrenchable", pos);
+            return;
+        }
+        wrenchable.onWrenched(first, context);
+
+        BlockState toggled = helper.getBlockState(pos);
+        if (toggled.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.INSERT)
+            helper.fail("Expected EXTRACT -> INSERT after wrench, got " + toggled.getValue(PneumaticFunnelBlock.MODE), pos);
+        if (toggled.getValue(PneumaticFunnelBlock.FACING) != Direction.EAST)
+            helper.fail("Wrench changed funnel facing to " + toggled.getValue(PneumaticFunnelBlock.FACING), pos);
+
+        wrenchable.onWrenched(toggled, context);
+        BlockState toggledBack = helper.getBlockState(pos);
+        if (toggledBack.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.EXTRACT)
+            helper.fail("Expected INSERT -> EXTRACT after second wrench, got " + toggledBack.getValue(PneumaticFunnelBlock.MODE), pos);
+        if (toggledBack.getValue(PneumaticFunnelBlock.FACING) != Direction.EAST)
+            helper.fail("Second wrench changed funnel facing to " + toggledBack.getValue(PneumaticFunnelBlock.FACING), pos);
+
+        helper.succeed();
+    }
+
+    /** An INSERT funnel rejects filtered-out payloads and inserts matching ones into its inventory. */
+    @GameTest(template = "empty_7x3x3")
+    public static void funnelInsertFiltersCarrierPayload(GameTestHelper helper) {
+        BlockPos pipe = new BlockPos(1, 1, 1);
+        BlockPos funnel = new BlockPos(2, 1, 1);
+        BlockPos chest = new BlockPos(3, 1, 1);
+
+        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(funnel, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
+                .setValue(PneumaticFunnelBlock.FACING, Direction.WEST)
+                .setValue(PneumaticFunnelBlock.MODE, PneumaticFunnelBlock.Mode.INSERT));
+        helper.setBlock(chest, Blocks.CHEST);
+
+        PneumaticFunnelBlockEntity be = helper.getBlockEntity(funnel);
+        be.getFiltering().setFilter(new ItemStack(Items.DIAMOND));
+
+        boolean rejected = be.receiveCarrier(new ItemStack(Items.IRON_INGOT));
+        if (rejected) helper.fail("Filtered-out iron payload should be rejected", funnel);
+        if (countChest(helper, chest, Items.IRON_INGOT) != 0)
+            helper.fail("Rejected iron payload must not enter the chest", chest);
+
+        boolean accepted = be.receiveCarrier(new ItemStack(Items.DIAMOND));
+        if (!accepted) helper.fail("Matching diamond payload should be accepted", funnel);
+        if (countChest(helper, chest, Items.DIAMOND) != 1)
+            helper.fail("Accepted diamond payload did not enter the chest", chest);
+
+        helper.succeed();
+    }
+
+    /** Launching a carrier deducts exactly tripCost(routeBlocks) from the attached run. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
+    public static void terminalLaunchConsumesExactPressure(GameTestHelper helper) {
+        BlockPos sourceTerminal = new BlockPos(1, 1, 1);
+        BlockPos pipe1 = new BlockPos(2, 1, 1);
+        BlockPos pipe2 = new BlockPos(3, 1, 1);
+        BlockPos pipe3 = new BlockPos(4, 1, 1);
+        BlockPos destTerminal = new BlockPos(5, 1, 1);
+
+        helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
+        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+
+        ServerLevel level = helper.getLevel();
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
+        if (network == null || network.pipeCount() != 3)
+            helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()));
+
+        PneumaticNetworkData data = PneumaticNetworkData.get(level);
+        double startingAir = PneumaticMath.capacity(network.pipeCount());
+        data.setAir(network, startingAir);
+
+        PneumaticTerminalBlockEntity sourceBe = helper.getBlockEntity(sourceTerminal);
+        PneumaticTerminalBlockEntity destBe = helper.getBlockEntity(destTerminal);
+        sourceBe.getItemHandler(null).setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 2));
+
+        int routeBlocks = 3;
+        double expectedRemaining = PneumaticMath.afterTrip(startingAir, routeBlocks);
+
+        helper.succeedWhen(() -> {
+            if (!sourceBe.getItemHandler(null).getStackInSlot(0).isEmpty())
+                helper.fail("Terminal A still holds its items", sourceTerminal);
+            if (countHandler(destBe.getItemHandler(null), Items.IRON_INGOT) < 2)
+                helper.fail("Terminal B has not received the carrier payload yet", destTerminal);
+            double air = data.getAir(network);
+            if (Math.abs(air - expectedRemaining) > EPS)
+                helper.fail("Expected AIR " + expectedRemaining + " after one " + routeBlocks
+                        + "-block trip, got " + air);
+        });
+    }
+
+    /** Brass pipes visually connect toward each of our adjacent machines. */
+    @GameTest(template = "empty_7x3x3")
+    public static void pipesConnectVisuallyToMachines(GameTestHelper helper) {
+        BlockPos terminalPipe = new BlockPos(0, 0, 0);
+        BlockPos terminal = new BlockPos(1, 0, 0);
+
+        BlockPos funnelPipe = new BlockPos(3, 0, 0);
+        BlockPos funnel = new BlockPos(3, 1, 0);
+
+        BlockPos compressorPipe = new BlockPos(6, 0, 0);
+        BlockPos compressor = new BlockPos(6, 0, 1);
+
+        BlockPos gaugePipe = new BlockPos(0, 2, 2);
+        BlockPos gauge = new BlockPos(1, 2, 2);
+
+        // Place pipes first, then machines next to them so neighbor shape updates run.
+        helper.setBlock(terminalPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
+        helper.setBlock(funnelPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
+        helper.setBlock(compressorPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
+        helper.setBlock(gaugePipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
+
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+        helper.setBlock(funnel, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
+                .setValue(PneumaticFunnelBlock.FACING, Direction.DOWN));
+        helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
+                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.WEST));
+        helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
+                .setValue(PneumaticGaugeBlock.FACING, Direction.WEST));
+
+        helper.succeedWhen(() -> {
+            assertPipeConnects(helper, terminalPipe, Direction.EAST, "terminal");
+            assertPipeConnects(helper, funnelPipe, Direction.UP, "funnel");
+            assertPipeConnects(helper, compressorPipe, Direction.SOUTH, "compressor");
+            assertPipeConnects(helper, gaugePipe, Direction.EAST, "gauge");
+        });
+    }
+
+    /** Right-clicking a terminal inserts held items and empty-hand use extracts them. */
+    @GameTest(template = "empty")
+    public static void terminalClickInsertsAndExtracts(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
+
+        PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(pos);
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+
+        helper.useBlock(pos, player);
+        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 3)
+            helper.fail("Right-click should insert 3 iron ingots into the terminal, got "
+                    + countHandler(terminal.getItemHandler(null), Items.IRON_INGOT), pos);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.useBlock(pos, player);
+        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 0)
+            helper.fail("Empty-hand right-click should extract the terminal buffer", pos);
+        if (countPlayerItem(player, Items.IRON_INGOT) != 3)
+            helper.fail("Extracted items should be placed in the player's inventory, got "
+                    + countPlayerItem(player, Items.IRON_INGOT));
+
+        helper.succeed();
+    }
+
+    /** A full terminal rejects a carrier payload instead of voiding or duplicating it. */
+    @GameTest(template = "empty")
+    public static void terminalRejectsCarrierWhenFull(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
+
+        PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(pos);
+        for (int slot = 0; slot < terminal.getItemHandler(null).getSlots(); slot++) {
+            terminal.getItemHandler(null).setStackInSlot(slot, new ItemStack(Items.STONE, 64));
+        }
+
+        boolean accepted = terminal.receiveCarrier(new ItemStack(Items.IRON_INGOT, 4));
+        if (accepted) helper.fail("Full terminal should reject a carrier payload", pos);
+        if (countHandler(terminal.getItemHandler(null), Items.IRON_INGOT) != 0)
+            helper.fail("Rejected payload must not appear in the terminal", pos);
+        if (countHandler(terminal.getItemHandler(null), Items.STONE) != 9 * 64)
+            helper.fail("Rejected payload must not displace existing terminal contents", pos);
+
+        helper.succeed();
+    }
+
+    /** Data-driven machine recipes are loaded by the server recipe manager. */
+    @GameTest(template = "empty")
+    public static void machineAndCarrierRecipesLoad(GameTestHelper helper) {
+        String[] recipeIds = {
+                "pneumatic_compressor",
+                "pneumatic_funnel",
+                "pneumatic_terminal",
+                "pneumatic_carrier"
+        };
+        for (String id : recipeIds) {
+            ResourceLocation key = ResourceLocation.fromNamespaceAndPath(CreatePneumatics.MODID, id);
+            if (helper.getLevel().getRecipeManager().byKey(key).isEmpty())
+                helper.fail("Missing loaded recipe: " + key);
+        }
+        helper.succeed();
+    }
+
+    private static void assertPipeConnects(GameTestHelper helper, BlockPos pipePos, Direction towards, String machineName) {
+        BlockState state = helper.getBlockState(pipePos);
+        if (!state.is(ModBlocks.PRESSURIZED_FLUID_PIPE.get()))
+            helper.fail("Expected a brass pipe at " + pipePos + ", got " + state, pipePos);
+        if (!state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(towards)))
+            helper.fail("Pipe did not visually connect " + towards + " to the " + machineName + ": " + state, pipePos);
+    }
+
+    private static int countChest(GameTestHelper helper, BlockPos chestPos, Item item) {
+        ChestBlockEntity chest = helper.getBlockEntity(chestPos);
+        int count = 0;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countHandler(net.neoforged.neoforge.items.IItemHandler handler, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static int countPlayerItem(Player player, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+}
