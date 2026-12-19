@@ -64,6 +64,21 @@ config set hmc.java.download false
 
 On macOS resolve the path with `/usr/libexec/java_home -v 21`; on Linux pass your JDK 21 home (e.g. `/usr/lib/jvm/java-21-openjdk-amd64`). Verify with `java list` (should show a Java 21 entry).
 
+### Reusing the Modrinth App login (verified on macOS)
+
+HeadlessMc can reuse the Minecraft account already signed in to a local Modrinth App install — no interactive Microsoft device-code login needed:
+
+```bash
+python3 scripts/mcp/import-modrinth-auth.py
+```
+
+Then in the same MCP flow: `hmc` tool `account select <username>` (confirm with `account list`).
+
+- The script reads the active row in Modrinth App's SQLite DB (`minecraft_users`) from `~/Library/Application Support/ModrinthApp` (macOS) or `$XDG_DATA_HOME/ModrinthApp` / `~/.local/share/ModrinthApp` / `~/.local/share/com.modrinth.ModrinthApp` (Linux); override with `--modrinth-dir` / `--hmc-dir` or `MODRINTH_APP_DIR` / `HMC_DATA_DIR`.
+- It writes HeadlessMc's `.auth/default/.accounts.json` (macOS: `~/Library/Application Support/headlessmc`, Linux: `~/.local/share/headlessmc`), keeps existing accounts, sets mode 600, prints no secrets, and warns if the token is expired. Never commit these files.
+- Verified on macOS: `account list` showed `Meteoric ... msa default`; `launch_client` without `offline` used `--username Meteoric --userType msa` (`Setting user: Meteoric`, no 401); `headless=false` rendered with OpenGL 4.1; `game_command` `screenshot` saved a PNG under the profile's `screenshots/hmc_*.png` (readable with `read` for vision). `game_command help` lists HMC-Specifics commands (`render`, `gui`, `screenshot`, `key`, `metrics`, ...).
+- The imported token expires (Modrinth App tokens last ~24h here, no refresh flow wired up). Open/launch the Modrinth App so it refreshes, then re-run the script.
+
 ### Driving this mod (verified end-to-end on macOS)
 
 1. Build the mod jar: `./gradlew build` → `build/libs/create_pneumatics-<version>.jar`.
@@ -74,7 +89,7 @@ On macOS resolve the path with `/usr/libexec/java_home -v 21`; on Linux pass you
    - `Failed to fetch user properties ... 401` in the log is expected noise for offline headless accounts.
    - Confirmed in `instance_log` / `logs/latest.log`: `Create Pneumatics initialized`, `Create 6.0.10 initializing!`, and both mods in the mod list.
 5. Use the game tools on that instance id: `get_screen` (JSON screen + buttons/text fields with ids), `get_state` (in-world/metrics), `click`/`set_text`/`press_key`/`chat`/`game_command`, `wait_for` (`in_world`, `menu`, `screen:<Name>`, `log:<regex>`), `instance_log` (supports `regex`).
-6. **Rendering vs headless:** `headless=true` stubs LWJGL — good for menus/world logic without a display. For a real rendered window/screenshots, launch with `headless=false` on a **logged-in graphical session** (macOS WindowServer or Linux/X11/Wayland) with a Microsoft-authenticated account (`hmc login`), not an offline account. HMC-Specifics and `hmc-mcp-bridge` are installed into the profile automatically by the MCP server.
+6. **Rendering vs headless:** `headless=true` stubs LWJGL — good for menus/world logic without a display. For a real rendered window/screenshots, launch with `headless=false` on a **logged-in graphical session** (macOS WindowServer or Linux/X11/Wayland) with an authenticated account (import from Modrinth App above, or `hmc login`), not an offline account. On macOS with the imported Modrinth auth, `headless=false` rendered at OpenGL 4.1 and `game_command` `screenshot` saved a PNG (verified). HMC-Specifics and `hmc-mcp-bridge` are installed into the profile automatically by the MCP server.
 7. Always `stop_instance` when done so stray game processes do not linger.
 
 Attaching to a client started by `./gradlew runClient` is supported by HeadlessMc MCP if HMC-Specifics + `hmc-mcp-bridge` jars are in the game's mods folder, but wiring those into the ModDevGradle dev run is not set up in this repo — prefer the release-jar profile above unless you verify it.
