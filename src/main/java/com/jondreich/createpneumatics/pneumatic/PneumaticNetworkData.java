@@ -22,10 +22,6 @@ public class PneumaticNetworkData extends SavedData {
 
     private final Map<BlockPos, Double> airByAnchor = new HashMap<>();
 
-    // Transient per-tick topology cache (never saved).
-    private transient final Map<Long, PneumaticNetwork.Network> networkByPipe = new HashMap<>();
-    private transient long cacheTick = Long.MIN_VALUE;
-
     public static PneumaticNetworkData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(PneumaticNetworkData::new, PneumaticNetworkData::load),
@@ -38,7 +34,9 @@ public class PneumaticNetworkData extends SavedData {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             BlockPos anchor = new BlockPos(entry.getInt("x"), entry.getInt("y"), entry.getInt("z"));
-            data.airByAnchor.put(anchor, entry.getDouble("air"));
+            double air = entry.getDouble("air");
+            if (!Double.isFinite(air) || air < 0) air = 0;
+            data.airByAnchor.put(anchor, air);
         }
         return data;
     }
@@ -58,24 +56,10 @@ public class PneumaticNetworkData extends SavedData {
         return tag;
     }
 
-    /** Find (or return cached) network containing {@code pipePos}, or null if it is not a pipe. */
+    /** Find the connected network containing {@code pipePos}, or null if it is not a pipe. */
     public PneumaticNetwork.Network networkAt(ServerLevel level, BlockPos pipePos) {
-        long gameTime = level.getGameTime();
-        if (gameTime != cacheTick) {
-            networkByPipe.clear();
-            cacheTick = gameTime;
-        }
-        long key = pipePos.asLong();
-        PneumaticNetwork.Network cached = networkByPipe.get(key);
-        if (cached != null) return cached;
-
-        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, pipePos);
-        if (network != null) {
-            for (BlockPos pipe : network.pipes()) {
-                networkByPipe.put(pipe.asLong(), network);
-            }
-        }
-        return network;
+        // Always scan so topology changes mid-tick (pipe placement/removal) are reflected immediately.
+        return PneumaticNetwork.scan(level, pipePos);
     }
 
     /** Network adjacent to a device, or null when the device touches no brass pipe. */
@@ -90,10 +74,14 @@ public class PneumaticNetworkData extends SavedData {
     public double getAir(PneumaticNetwork.Network network) {
         double capacity = PneumaticMath.capacity(network.pipeCount());
         double air = airByAnchor.getOrDefault(network.anchor(), 0.0);
-        return Math.max(0, Math.min(capacity, air));
+        if (!Double.isFinite(air) || air < 0) return 0;
+        return Math.min(capacity, air);
     }
 
     public void setAir(PneumaticNetwork.Network network, double air) {
+        if (!Double.isFinite(air)) {
+            air = air > 0 ? Double.POSITIVE_INFINITY : 0;
+        }
         double clamped = Math.max(0, Math.min(PneumaticMath.capacity(network.pipeCount()), air));
         double previous = airByAnchor.getOrDefault(network.anchor(), 0.0);
         if (Math.abs(previous - clamped) > 1.0e-9) {

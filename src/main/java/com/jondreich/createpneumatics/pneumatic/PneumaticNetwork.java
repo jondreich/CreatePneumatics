@@ -52,6 +52,7 @@ public final class PneumaticNetwork {
     }
 
     public static boolean isPipe(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return false;
         return isPipe(level.getBlockState(pos));
     }
 
@@ -71,7 +72,7 @@ public final class PneumaticNetwork {
      * one of our pipes. The walk is capped at {@link PneumaticConstants#MAX_ROUTE_LENGTH} cells.
      */
     public static Network scan(ServerLevel level, BlockPos start) {
-        if (!isPipe(level, start)) return null;
+        if (!level.isLoaded(start) || !isPipe(level, start)) return null;
 
         List<BlockPos> pipes = new ArrayList<>();
         Set<BlockPos> visited = new HashSet<>();
@@ -86,7 +87,7 @@ public final class PneumaticNetwork {
             for (Direction direction : Direction.values()) {
                 if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos next = pos.relative(direction);
-                if (visited.contains(next)) continue;
+                if (visited.contains(next) || !level.isLoaded(next)) continue;
                 BlockState nextState = level.getBlockState(next);
                 if (!isPipe(nextState)) continue;
                 if (!pipeConnectsTo(nextState, direction.getOpposite())) continue;
@@ -100,22 +101,25 @@ public final class PneumaticNetwork {
         return new Network(pipes.get(0).immutable(), List.copyOf(pipes));
     }
 
-    /** Pipe blocks adjacent to a device position that belong to its run. */
+    /**
+     * Pipe blocks adjacent to a device position that actually connect towards the device.
+     */
     public static List<BlockPos> pipesAdjacentTo(ServerLevel level, BlockPos devicePos) {
         List<BlockPos> result = new ArrayList<>();
         for (Direction direction : Direction.values()) {
             BlockPos neighbor = devicePos.relative(direction);
-            if (isPipe(level, neighbor)) result.add(neighbor.immutable());
+            if (!level.isLoaded(neighbor)) continue;
+            BlockState pipeState = level.getBlockState(neighbor);
+            if (!isPipe(pipeState)) continue;
+            if (!pipeConnectsTo(pipeState, direction.getOpposite())) continue;
+            result.add(neighbor.immutable());
         }
         return result;
     }
 
-    /** True when the position touches at least one of our pipes. */
+    /** True when the position touches at least one of our pipes that connects towards it. */
     public static boolean touchesPipe(ServerLevel level, BlockPos devicePos) {
-        for (Direction direction : Direction.values()) {
-            if (isPipe(level, devicePos.relative(direction))) return true;
-        }
-        return false;
+        return !pipesAdjacentTo(level, devicePos).isEmpty();
     }
 
     /**
@@ -142,9 +146,12 @@ public final class PneumaticNetwork {
             BlockPos pos = queue.poll();
             explored++;
 
-            // Check devices adjacent to this pipe cell.
+            // Check devices adjacent to this pipe cell that this pipe connects towards.
+            BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
+                if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos neighbor = pos.relative(direction);
+                if (!level.isLoaded(neighbor)) continue;
                 if (isPipe(level, neighbor)) continue;
                 if (neighbor.equals(sourceDevice)) continue;
                 if (!destinationTest.test(neighbor)) continue;
@@ -159,11 +166,10 @@ public final class PneumaticNetwork {
             }
 
             // Expand through pipes.
-            BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
                 if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos next = pos.relative(direction);
-                if (visited.contains(next)) continue;
+                if (visited.contains(next) || !level.isLoaded(next)) continue;
                 BlockState nextState = level.getBlockState(next);
                 if (!isPipe(nextState)) continue;
                 if (!pipeConnectsTo(nextState, direction.getOpposite())) continue;

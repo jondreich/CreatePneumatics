@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics.block.entity;
 
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
+import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
@@ -22,9 +23,13 @@ import java.util.Locale;
 
 /** Reads the adjacent pipe run's pressure density and updates the gauge's {@code power} state. */
 public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
-    private static final double MIN_PRESSURE = 2.0;
-    private static final double GOOD_PRESSURE = 5.0;
-    private static final double MAX_PRESSURE = 8.0;
+    // Thresholds derived from the tunable pressure range: 2 = minimum launchable pressure,
+    // 3 = halfway from minimum to maximum, 4 = top quarter of the pressure range.
+    private static final double PRESSURE_SPAN =
+            PneumaticConstants.MAX_AIR_PER_PIPE - PneumaticConstants.MIN_AIR_PER_PIPE;
+    private static final double MIN_PRESSURE = PneumaticConstants.MIN_AIR_PER_PIPE;
+    private static final double GOOD_PRESSURE = MIN_PRESSURE + PRESSURE_SPAN / 2.0;
+    private static final double MAX_PRESSURE = MIN_PRESSURE + PRESSURE_SPAN * 0.75;
 
     private int tickCounter;
     /** Last measured pressure in AIR per pipe, quantized to 0.1 and synced to clients for goggles. */
@@ -40,7 +45,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
 
     /** Maps pressure density (AIR per pipe) to the gauge's 0..4 power state. */
     public static int powerForDensity(double density) {
-        if (density <= 0) return 0;
+        if (!Double.isFinite(density) || density <= 0) return 0;
         if (density < MIN_PRESSURE) return 1;
         if (density < GOOD_PRESSURE) return 2;
         if (density < MAX_PRESSURE) return 3;
@@ -57,7 +62,8 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         if (tag.contains("Pressure")) {
-            pressureDensity = tag.getDouble("Pressure");
+            double stored = tag.getDouble("Pressure");
+            pressureDensity = Double.isFinite(stored) && stored >= 0 ? stored : 0;
         }
     }
 
@@ -128,7 +134,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         tooltip.add(Component.literal(String.format(Locale.ROOT, "  Pressure: %.1f AIR/pipe", pressureDensity))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("  Status: " + status).withStyle(statusColor));
-        double carrierSpeed = PneumaticMath.carrierSpeed(pressureDensity, 1);
+        double carrierSpeed = PneumaticMath.carrierSpeedForDensity(pressureDensity);
         tooltip.add(Component.literal(String.format(Locale.ROOT, "  Carrier speed: %.1f blocks/s", carrierSpeed))
                 .withStyle(ChatFormatting.GRAY));
         return true;

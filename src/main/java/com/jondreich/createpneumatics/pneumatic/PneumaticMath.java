@@ -21,7 +21,11 @@ public final class PneumaticMath {
         return (double) PneumaticConstants.MAX_AIR_PER_PIPE * pipeCount;
     }
 
-    /** Compressor power fraction, clamped to [0, 1]; 0 when stopped, 1 at full RPM or above. */
+    /**
+     * Compressor power fraction, clamped to [0, 1]; 0 when stopped, 1 at full RPM or above.
+     * Rotation direction does not matter (compressors run either way), so negative RPM is
+     * treated as full power by its magnitude.
+     */
     public static double compressorPowerFraction(double rpm) {
         double abs = Math.abs(rpm);
         if (abs <= 0) return 0;
@@ -57,12 +61,20 @@ public final class PneumaticMath {
      */
     public static double carrierSpeed(double air, int pipeCount) {
         if (pipeCount <= 0) return 0;
-        double density = airPerPipe(air, pipeCount);
-        if (density < PneumaticConstants.MIN_AIR_PER_PIPE) return 0;
+        return carrierSpeedForDensity(airPerPipe(air, pipeCount));
+    }
+
+    /**
+     * Carrier speed in blocks per second for a pressure density (AIR per pipe). Non-finite
+     * densities are treated as 0. See {@link #carrierSpeed(double, int)} for the curve.
+     */
+    public static double carrierSpeedForDensity(double airPerPipe) {
+        if (!Double.isFinite(airPerPipe)) return 0;
+        if (airPerPipe < PneumaticConstants.MIN_AIR_PER_PIPE) return 0;
         double spanAir = PneumaticConstants.MAX_AIR_PER_PIPE - PneumaticConstants.MIN_AIR_PER_PIPE;
         double spanSpeed = PneumaticConstants.MAX_CARRIER_SPEED - PneumaticConstants.MIN_CARRIER_SPEED;
         if (spanAir <= 0) return PneumaticConstants.MAX_CARRIER_SPEED;
-        double t = (density - PneumaticConstants.MIN_AIR_PER_PIPE) / spanAir;
+        double t = (airPerPipe - PneumaticConstants.MIN_AIR_PER_PIPE) / spanAir;
         t = Math.max(0, Math.min(1, t));
         return PneumaticConstants.MIN_CARRIER_SPEED + spanSpeed * t;
     }
