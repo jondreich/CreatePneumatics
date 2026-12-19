@@ -4,10 +4,12 @@ import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
 import com.jondreich.createpneumatics.client.PneumaticPackageRenderer;
 import com.jondreich.createpneumatics.client.PneumaticCompressorClient;
 import com.jondreich.createpneumatics.client.PneumaticTerminalClient;
+import com.jondreich.createpneumatics.ponder.PneumaticPonderPlugin;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.jondreich.createpneumatics.registry.ModEntities;
 import com.simibubi.create.content.fluids.pipes.TransparentStraightPipeRenderer;
+import net.createmod.ponder.foundation.PonderIndex;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -19,6 +21,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 import java.util.Map;
 
@@ -29,8 +32,14 @@ public class CreatePneumaticsClient {
         BrassPipeAttachmentModel.initPartials();
         modEventBus.addListener(CreatePneumaticsClient::wrapPipeModels);
         modEventBus.addListener(CreatePneumaticsClient::registerRenderers);
+        modEventBus.addListener(CreatePneumaticsClient::clientInit);
         PneumaticCompressorClient.register(modEventBus);
         PneumaticTerminalClient.register(modEventBus);
+    }
+
+    /** Registers the client-only Ponder plugin before Ponder builds its index. */
+    private static void clientInit(FMLClientSetupEvent event) {
+        PonderIndex.addPlugin(new PneumaticPonderPlugin());
     }
 
     /** Draws rims, connectors and brackets on our pipes, as Create does for its own via PipeAttachmentModel. */
