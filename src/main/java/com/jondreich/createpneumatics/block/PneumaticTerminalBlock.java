@@ -244,6 +244,17 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
     }
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) return 0;
+        return ItemHandlerHelper.calcRedstoneFromInventory(terminal.getItemHandler(null));
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         IBE.onRemove(state, level, pos, newState);
     }
