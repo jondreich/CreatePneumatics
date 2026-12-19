@@ -302,6 +302,7 @@ public class PneumaticEdgeCaseGameTests {
                 "pneumatic_compressor",
                 "pneumatic_funnel",
                 "pneumatic_terminal",
+                "pneumatic_gauge",
                 "pneumatic_carrier"
         };
         for (String id : recipeIds) {
