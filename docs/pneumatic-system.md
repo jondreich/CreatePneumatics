@@ -6,7 +6,7 @@ This document describes how the Create Pneumatics package-transport system works
 
 A connected run of straight brass pipes is a **run** (a network). Each run has exactly one scalar `AIR` value stored in the level's `SavedData`. There are no per-pipe pressure counters and no fluid-style simulation inside the pipes.
 
-Pipes attach to devices by adjacency: compressors, terminals, and gauges are not part of the pipe graph, they simply clamp onto any adjacent pipe cell and look up that pipe's run. Pipe segments are a single straight brass glass block and only join other segments along their `AXIS` (there are no corner turns or side branches). Only Create packages (`PackageItem`) can enter the pneumatic system.
+Pipes attach to devices by adjacency: compressors, terminals, and gauges are not part of the pipe graph. Terminals and gauges use any adjacent pipe cell and look up that pipe's run; a compressor feeds only the pipe it clamps across its `facing` side, and only while that pipe's `AXIS` is parallel to its shaft. Pipe segments are a single straight brass glass block and only join other segments along their `AXIS` (there are no corner turns or side branches). Only Create packages (`PackageItem`) can enter the pneumatic system.
 
 ### Constants and formulas
 

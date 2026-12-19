@@ -10,6 +10,17 @@ A Create addon mod for Minecraft 1.21.1 on NeoForge.
 | Mod id | `create_pneumatics` |
 | Package | `com.jondreich.createpneumatics` |
 
+## Screenshots
+
+![Two Packager and Terminal pairs on a brass pipe run, with a compressor and a gauge, and a package in transit](docs/screenshots/01-overview.png)
+
+| | |
+|---|---|
+| ![Pneumatic Terminal beside a Packager, door open as it sends a package](docs/screenshots/02-terminals.png) | ![Pneumatic Compressor clamped onto a pipe, driven by a creative motor](docs/screenshots/03-compressor.png) |
+| **Pneumatic Terminal** next to a Create Packager | **Pneumatic Compressor** clamped across a pipe |
+| ![Pneumatic Gauge on a pressurized pipe](docs/screenshots/04-gauge.png) | ![Crafting recipes](docs/screenshots/05-recipes.png) |
+| **Pneumatic Gauge** reading the run's pressure | **Crafting recipes** |
+
 ## The pneumatic system
 
 A brass-tube transport network for Create packages. Compressors fill connected pipe runs with AIR; terminals spend that AIR to move Create packages through the tubes. Full design and balance notes live in [docs/pneumatic-system.md](docs/pneumatic-system.md).
@@ -44,7 +55,7 @@ All numbers are defined in `PneumaticConstants.java` and computed in `PneumaticM
 
 ### Controls and usage
 
- - **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). A terminal stays upright with its door toward the player; if the pipe is on that side, the door moves to the next side clockwise. Wrench a terminal to turn its door (the pipe's side is skipped), or sneak-wrench to pick it up. The compressor faces a neighbouring pipe that runs across one of its sides, and its shaft runs through the two side faces parallel to that pipe; with no such pipe it lines its shaft up with a neighbouring shaft, or otherwise faces away from the player. Machines clamp onto any adjacent tube cell.
+- **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). A terminal stays upright with its door toward the player; if the pipe is on that side, the door moves to the next side clockwise. Wrench a terminal to turn its door (the pipe's side is skipped), or sneak-wrench to pick it up. The compressor faces a neighbouring pipe that runs across one of its sides, and its shaft runs through the two side faces parallel to that pipe; with no such pipe it lines its shaft up with a neighbouring shaft, or otherwise faces away from the player. Terminals and gauges attach to any adjacent tube cell; a compressor only feeds the pipe it clamps across its front.
 - **Terminal filtering and behavior:** Right-click a terminal with a Create Package Filter (`create:package_filter`) to set its address filter from the filter item's address (`*` default, blank resets to `*`). Right-click with a package to insert it, empty-hand/shift-right-click to take one out. Terminals move Create packages only: arrivals are inserted into adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) or dropped if nothing accepts them.
 - **Terminal:** Package-only 9-slot buffer with a default address filter of `"*"` (matches all).
   - Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from the filter's address component; a blank address becomes `"*"`.

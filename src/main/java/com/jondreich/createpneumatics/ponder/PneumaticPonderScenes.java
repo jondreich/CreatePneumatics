@@ -4,6 +4,7 @@ import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
+import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.jondreich.createpneumatics.registry.ModEntities;
@@ -70,11 +71,11 @@ public final class PneumaticPonderScenes {
                 .setValue(PneumaticCompressorBlock.CLAMPED, clamped);
     }
 
-    /** An upright terminal with its pipe on {@code facing} and its door toward the viewer (south). */
+    /** An upright terminal with its pipe on {@code facing} and its door toward the Ponder camera (north). */
     private static BlockState terminal(Direction facing) {
         return ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, facing)
-                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH);
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH);
     }
 
     /** Ponder places blocks without neighbour updates, so open the Packager port by hand. */
@@ -122,6 +123,12 @@ public final class PneumaticPonderScenes {
         scene.configureBasePlate(0, 0, size);
         scene.showBasePlate();
         scene.idle(5);
+    }
+
+    /** Plays the terminal's door swing, as a dispatch or delivery does in the world. */
+    private static void openDoor(CreateSceneBuilder scene, BlockPos pos) {
+        scene.world().modifyBlockEntity(pos, PneumaticTerminalBlockEntity.class,
+                be -> be.triggerEvent(PneumaticTerminalBlockEntity.DOOR_EVENT, 0));
     }
 
     private static void setGauge(CreateSceneBuilder scene, BlockPos pos, int power) {
@@ -281,14 +288,14 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("At minimum pressure carriers launch; higher pressure moves them faster");
+                .text("At minimum pressure packages launch; higher pressure moves them faster");
         scene.idle(90);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("Engineer's Goggles show the exact AIR per pipe and carrier speed");
+                .text("Engineer's Goggles show the exact AIR per pipe and package speed");
         scene.idle(85);
 
         scene.markAsFinished();
@@ -351,7 +358,7 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(4, 1, 3))
-                .text("Compressors, terminals and gauges attach to any pipe block in the run");
+                .text("Terminals and gauges attach to any pipe block; compressors clamp a pipe running across their front");
         scene.idle(90);
 
         scene.overlay().showText(85)
@@ -371,28 +378,36 @@ public final class PneumaticPonderScenes {
 
         BlockPos sourcePos = util.grid().at(1, 1, 4);
         BlockPos destPos = util.grid().at(7, 1, 4);
-        BlockPos packagerPos = util.grid().at(1, 1, 3);
-        BlockPos chestPos = util.grid().at(7, 1, 3);
+        BlockPos packagerPos = util.grid().at(0, 1, 4);
+        BlockPos chestPos = util.grid().at(8, 1, 4);
 
-        // The Packager sits behind the source terminal with its hatch pointing at it.
-        placeBox(scene, util, 1, 1, 4, withPort(terminal(Direction.EAST), Direction.NORTH));
-        placeBox(scene, util, 1, 1, 3, packager(Direction.SOUTH));
+        // The Packager sits beside the source terminal with its hatch pointing at it; both
+        // doors face the camera, so nothing stands in front of them.
+        placeBox(scene, util, 1, 1, 4, withPort(terminal(Direction.EAST), Direction.WEST));
+        placeBox(scene, util, 0, 1, 4, packager(Direction.EAST));
         placeBox(scene, util, 7, 1, 4, terminal(Direction.WEST));
-        placeBox(scene, util, 7, 1, 3, Blocks.CHEST.defaultBlockState());
+        placeBox(scene, util, 8, 1, 4, Blocks.CHEST.defaultBlockState());
         for (int x = 2; x <= 6; x++) {
             placeBox(scene, util, x, 1, 4, pipe(Direction.Axis.X, x > 2, x < 6));
         }
 
         show(scene, util, 1, 1, 4);
         scene.idle(5);
-        show(scene, util, 1, 1, 3);
+        show(scene, util, 0, 1, 4);
         scene.idle(10);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(sourcePos))
-                .text("Pneumatic Terminals cap the ends of a pressurized pipe run");
+                .text("Pneumatic Terminals attach to a pressurized pipe on any side except their door");
+        scene.idle(90);
+
+        scene.overlay().showText(85)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().blockSurface(sourcePos, Direction.WEST))
+                .text("A Packager with its hatch facing the terminal connects through a port on that side");
         scene.idle(90);
 
         scene.overlay().showText(85)
@@ -405,7 +420,7 @@ public final class PneumaticPonderScenes {
         showRun(scene, util, 2, 1, 4, 6, Direction.WEST);
         scene.idle(8);
         show(scene, util, 7, 1, 4);
-        show(scene, util, 7, 1, 3);
+        show(scene, util, 8, 1, 4);
         scene.idle(10);
 
         scene.overlay().showText(90)
@@ -436,6 +451,7 @@ public final class PneumaticPonderScenes {
             return entity;
         });
 
+        openDoor(scene, sourcePos);
         scene.overlay().showText(95)
                 .attachKeyFrame()
                 .placeNearTarget()
@@ -447,6 +463,7 @@ public final class PneumaticPonderScenes {
             scene.idle(2);
         }
         scene.world().modifyEntity(pkg, Entity::discard);
+        openDoor(scene, destPos);
         scene.idle(10);
 
         scene.effects().indicateSuccess(destPos);
@@ -456,6 +473,23 @@ public final class PneumaticPonderScenes {
                 .pointAt(util.vector().topOf(chestPos))
                 .text("The receiving terminal hands packages to an adjacent inventory");
         scene.idle(90);
+
+        // A second, upright terminal sitting on top of a vertical pipe stub behind the run.
+        BlockPos uprightPos = util.grid().at(4, 2, 2);
+        placeBox(scene, util, 4, 1, 2, pipe(Direction.Axis.Y, false, false));
+        placeBox(scene, util, 4, 2, 2, terminal(Direction.DOWN));
+        show(scene, util, 4, 1, 2);
+        scene.idle(5);
+        show(scene, util, 4, 2, 2);
+        scene.idle(10);
+        scene.overlay().showText(85)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().topOf(uprightPos))
+                .text("Terminals stay upright, so a pipe can also meet them from below or above");
+        scene.idle(90);
+        scene.world().hideSection(util.select().fromTo(4, 1, 2, 4, 2, 2), Direction.UP);
+        scene.idle(15);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
