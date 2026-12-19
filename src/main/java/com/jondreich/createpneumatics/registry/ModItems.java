@@ -1,9 +1,7 @@
 package com.jondreich.createpneumatics.registry;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
-import com.jondreich.createpneumatics.item.PneumaticCarrierItem;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -26,9 +24,6 @@ public final class ModItems {
 
     public static final DeferredItem<BlockItem> PNEUMATIC_GAUGE =
             ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_GAUGE);
-
-    public static final DeferredItem<Item> PNEUMATIC_CARRIER =
-            ITEMS.register("pneumatic_carrier", () -> new PneumaticCarrierItem(new Item.Properties()));
 
     private ModItems() {}
 

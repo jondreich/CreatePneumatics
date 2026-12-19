@@ -22,7 +22,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.PNEUMATIC_FUNNEL.get());
                         output.accept(ModItems.PNEUMATIC_TERMINAL.get());
                         output.accept(ModItems.PNEUMATIC_GAUGE.get());
-                        output.accept(ModItems.PNEUMATIC_CARRIER.get());
                     })
                     .build());
 
