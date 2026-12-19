@@ -1,4 +1,4 @@
-package com.robstolarz.createpneumatics;
+package com.jondreich.createpneumatics;
 
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;

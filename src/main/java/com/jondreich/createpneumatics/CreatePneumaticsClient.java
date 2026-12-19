@@ -1,4 +1,4 @@
-package com.robstolarz.createpneumatics;
+package com.jondreich.createpneumatics;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;

@@ -8,7 +8,7 @@ A Create addon mod for Minecraft 1.21.1 on NeoForge.
 | NeoForge | 21.1.268 |
 | Create | 6.0.10 (`6.0.10-281` on maven) |
 | Mod id | `create_pneumatics` |
-| Package | `com.robstolarz.createpneumatics` |
+| Package | `com.jondreich.createpneumatics` |
 
 ## Development
 
