@@ -1,0 +1,65 @@
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+
+categories:
+  - type: 'pre-exclude'
+    when:
+      label: 'skip-changelog'
+
+  - title: '🚀 Features'
+    semver-increment: 'minor'
+    when:
+      - conventional:
+          type: 'feat'
+      - labels:
+          - 'feature'
+          - 'enhancement'
+
+  - title: '🐛 Bug Fixes'
+    when:
+      - conventional:
+          type: 'fix'
+      - labels:
+          - 'fix'
+          - 'bug'
+
+  - title: '🧰 Maintenance'
+    when:
+      - conventional:
+          types:
+            - 'chore'
+            - 'ci'
+            - 'docs'
+            - 'refactor'
+            - 'perf'
+            - 'build'
+            - 'test'
+      - labels:
+          - 'chore'
+          - 'documentation'
+
+  - title: 'Other Changes'
+
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      label: 'major'
+
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      labels:
+        - 'minor'
+        - 'feature'
+        - 'enhancement'
+
+  - type: 'version-resolver'
+    semver-increment: 'patch'
+
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS'
+change-title-escapes: '\<*_&'
+
+template: |
+  ## Changes
+
+  $CHANGES

@@ -96,6 +96,13 @@ The built jar is written to `build/libs/`.
 
 For game tests, `bash scripts/run-gametests.sh` runs `runGameTestServer` non-interactively, accepts the EULA in `run/`, and fails unless the log contains the GameTest completion markers. Extra arguments are passed to Gradle.
 
+### CI and releases
+
+- **Build** (`.github/workflows/build.yml`): runs on every push to `main` (and manually); builds the mod jar, runs the GameTest suite, and uploads `build/libs/create_pneumatics-*.jar` as a workflow artifact.
+- **Release Drafter** (`.github/workflows/release-drafter.yml` + `.github/release-drafter.yml`): updates the draft GitHub release on every push to `main` using categories/version resolution from `.github/release-drafter.yml`.
+- **Publish to Modrinth** (`.github/workflows/publish-modrinth.yml`): triggers when a GitHub release is published (or manually with a tag). It builds the release tag with `-Pmod_version=<tag without leading v>`, runs GameTests, and uploads the jar to Modrinth project `lPCZuEUy` via `Kira-NT/mc-publish`. GitHub pre-releases are published as Modrinth **beta** versions; normal (latest) releases are published as **release** versions.
+- **Required repository secret:** `MODRINTH_TOKEN` (Modrinth personal access token with write access to the project). `GITHUB_TOKEN` is used automatically by the other workflows.
+
 ## Project layout
 
 - `src/main/java` — mod sources
