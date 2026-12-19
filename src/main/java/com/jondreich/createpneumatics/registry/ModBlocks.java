@@ -1,6 +1,9 @@
 package com.jondreich.createpneumatics.registry;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
+import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
+import com.jondreich.createpneumatics.block.PneumaticFunnelBlock;
+import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
 import com.jondreich.createpneumatics.block.PressurizedGlassFluidPipeBlock;
 import com.simibubi.create.foundation.data.SharedProperties;
@@ -19,11 +22,26 @@ public final class ModBlocks {
                 .mapColor(MapColor.TERRACOTTA_YELLOW);
     }
 
+    private static BlockBehaviour.Properties brassMachine() {
+        return BlockBehaviour.Properties.ofFullCopy(SharedProperties.copperMetal())
+                .mapColor(MapColor.TERRACOTTA_YELLOW)
+                .forceSolidOn();
+    }
+
     public static final DeferredBlock<PressurizedFluidPipeBlock> PRESSURIZED_FLUID_PIPE =
             BLOCKS.register("pressurized_fluid_pipe", () -> new PressurizedFluidPipeBlock(brassPipe().forceSolidOn()));
 
     public static final DeferredBlock<PressurizedGlassFluidPipeBlock> PRESSURIZED_GLASS_FLUID_PIPE =
             BLOCKS.register("pressurized_glass_fluid_pipe", () -> new PressurizedGlassFluidPipeBlock(brassPipe().noOcclusion()));
+
+    public static final DeferredBlock<PneumaticCompressorBlock> PNEUMATIC_COMPRESSOR =
+            BLOCKS.register("pneumatic_compressor", () -> new PneumaticCompressorBlock(brassMachine()));
+
+    public static final DeferredBlock<PneumaticFunnelBlock> PNEUMATIC_FUNNEL =
+            BLOCKS.register("pneumatic_funnel", () -> new PneumaticFunnelBlock(brassMachine()));
+
+    public static final DeferredBlock<PneumaticTerminalBlock> PNEUMATIC_TERMINAL =
+            BLOCKS.register("pneumatic_terminal", () -> new PneumaticTerminalBlock(brassMachine()));
 
     private ModBlocks() {}
 

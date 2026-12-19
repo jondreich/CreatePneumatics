@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics.block;
 
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.fluids.FluidPropagator;
@@ -16,6 +17,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Brass fluid pipe. Connection, flow, bracket and waterlogging behaviour all come from Create's
@@ -81,6 +84,20 @@ public class PressurizedFluidPipeBlock extends FluidPipeBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    /** Also connect visually to our compressor, funnel and terminal blocks. */
+    @Override
+    public BlockState updateBlockState(BlockState state, Direction preferredDirection, @Nullable Direction ignore,
+                                       BlockAndTintGetter world, BlockPos pos) {
+        BlockState updated = super.updateBlockState(state, preferredDirection, ignore, world, pos);
+        for (Direction direction : Direction.values()) {
+            if (direction == ignore) continue;
+            if (PneumaticNetwork.isPneumaticMachine(world.getBlockState(pos.relative(direction)))) {
+                updated = updated.setValue(PROPERTY_BY_DIRECTION.get(direction), true);
+            }
+        }
+        return updated;
     }
 
     @Override

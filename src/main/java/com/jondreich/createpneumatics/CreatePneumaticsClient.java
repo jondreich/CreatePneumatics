@@ -1,6 +1,9 @@
 package com.jondreich.createpneumatics;
 
 import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
+import com.jondreich.createpneumatics.client.PneumaticCompressorClient;
+import com.jondreich.createpneumatics.client.PneumaticFunnelClient;
+import com.jondreich.createpneumatics.client.PneumaticTerminalClient;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.content.fluids.pipes.TransparentStraightPipeRenderer;
@@ -25,6 +28,9 @@ public class CreatePneumaticsClient {
         BrassPipeAttachmentModel.initPartials();
         modEventBus.addListener(CreatePneumaticsClient::wrapPipeModels);
         modEventBus.addListener(CreatePneumaticsClient::registerRenderers);
+        PneumaticCompressorClient.register(modEventBus);
+        PneumaticFunnelClient.register(modEventBus);
+        PneumaticTerminalClient.register(modEventBus);
     }
 
     /** Draws rims, connectors and brackets on our pipes, as Create does for its own via PipeAttachmentModel. */
