@@ -72,7 +72,11 @@ public final class PneumaticNetwork {
         visited.add(start);
         queue.add(start);
 
-        while (!queue.isEmpty() && pipes.size() < PneumaticConstants.MAX_ROUTE_LENGTH) {
+        while (!queue.isEmpty()) {
+            if (pipes.size() >= PneumaticConstants.MAX_NETWORK_PIPES) {
+                // Refuse incomplete scans: a truncated run would get inconsistent anchors/capacities.
+                return null;
+            }
             BlockPos pos = queue.poll();
             pipes.add(pos);
             BlockState state = level.getBlockState(pos);
@@ -169,16 +173,4 @@ public final class PneumaticNetwork {
         return Optional.empty();
     }
 
-    /** Convenience: whether a block at {@code pos} is one of our pipes. */
-    public static boolean isPressurizedPipe(BlockState state) {
-        return isPipe(state);
-    }
-
-    /** Our machines (compressor, funnel, terminal) that brass pipes should visually connect to. */
-    public static boolean isPneumaticMachine(BlockState state) {
-        return state.is(ModBlocks.PNEUMATIC_COMPRESSOR.get())
-                || state.is(ModBlocks.PNEUMATIC_FUNNEL.get())
-                || state.is(ModBlocks.PNEUMATIC_TERMINAL.get())
-                || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
-    }
 }

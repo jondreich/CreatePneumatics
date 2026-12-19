@@ -37,10 +37,11 @@ import java.util.UUID;
 public final class PneumaticTransport {
     private PneumaticTransport() {}
 
-    /** AIR and speed checks without consuming anything. */
+    /** AIR and speed checks without consuming anything; resolves pressure from the routed run's first pipe. */
     public static boolean canLaunch(ServerLevel level, BlockPos sourceDevice, PneumaticNetwork.Route route) {
+        if (route.pipes().isEmpty()) return false;
         PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        PneumaticNetwork.Network network = data.networkAdjacentTo(level, sourceDevice);
+        PneumaticNetwork.Network network = data.networkAt(level, route.pipes().get(0));
         if (network == null) return false;
         double air = data.getAir(network);
         return PneumaticMath.canAffordTrip(air, network.pipeCount(), route.blocks());
@@ -54,8 +55,10 @@ public final class PneumaticTransport {
     public static Optional<Journey> launch(ServerLevel level, BlockPos sourceDevice,
                                            PneumaticNetwork.Route route, ItemStack payload) {
         if (payload.isEmpty() || !PackageItem.isPackage(payload)) return Optional.empty();
+        if (route.pipes().isEmpty()) return Optional.empty();
         PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        PneumaticNetwork.Network network = data.networkAdjacentTo(level, sourceDevice);
+        // The route starts on a specific run; charge AIR from that run, never from some other adjacent pipe line.
+        PneumaticNetwork.Network network = data.networkAt(level, route.pipes().get(0));
         if (network == null) return Optional.empty();
 
         double air = data.getAir(network);
@@ -215,10 +218,11 @@ public final class PneumaticTransport {
          * Cancel this journey's visual without delivering or dropping the payload. The payload is
          * left intact so the caller (e.g. a broken sending block entity) can drop it.
          */
-        public void discard(ServerLevel level) {
+        public boolean discard(ServerLevel level) {
             PackageEntity carrier = resolveCarrier(level);
             if (carrier != null) carrier.discard();
             carrierEntityId = -1;
+            return carrier != null;
         }
 
         private void deliver(ServerLevel level) {

@@ -17,7 +17,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -197,9 +196,12 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
     public void destroy() {
         if (level instanceof ServerLevel serverLevel) {
             for (PneumaticTransport.Journey journey : journeys) {
-                journey.discard(serverLevel);
+                // Only drop the journey payload when its visual entity was actually discarded. If the
+                // visual is in an unloaded chunk it still owns the package box; dropping another copy
+                // here would duplicate the package.
+                boolean visualDiscarded = journey.discard(serverLevel);
                 ItemStack payload = journey.payload();
-                if (!payload.isEmpty()) {
+                if (visualDiscarded && !payload.isEmpty()) {
                     Block.popResource(serverLevel, worldPosition, payload.copy());
                 }
             }

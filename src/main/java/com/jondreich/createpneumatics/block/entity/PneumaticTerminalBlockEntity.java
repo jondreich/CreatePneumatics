@@ -317,9 +317,9 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     public void destroy() {
         if (level instanceof ServerLevel serverLevel) {
             for (PneumaticTransport.Journey journey : journeys) {
-                journey.discard(serverLevel);
+                boolean visualDiscarded = journey.discard(serverLevel);
                 ItemStack payload = journey.payload();
-                if (!payload.isEmpty()) {
+                if (visualDiscarded && !payload.isEmpty()) {
                     Block.popResource(serverLevel, worldPosition, payload.copy());
                 }
             }

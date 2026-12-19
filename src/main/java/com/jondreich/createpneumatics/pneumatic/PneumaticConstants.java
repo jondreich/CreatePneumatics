@@ -6,7 +6,7 @@ package com.jondreich.createpneumatics.pneumatic;
  * <p>All values are whole numbers in builder-friendly units:
  * <ul>
  *   <li><b>AIR</b> – pressure units. AIR is a property of a whole pipe run, not of a single pipe cell.</li>
- *   <li><b>pipe / block</b> – one pressurized tube block (brass or glass).</li>
+ *   <li><b>pipe / block</b> – one straight pressurized brass tube block.</li>
  *   <li><b>RPM</b> – Create rotation speed; 128 RPM is "full speed".</li>
  *   <li><b>speed</b> – blocks travelled per second (20 game ticks = 1 second).</li>
  * </ul>
@@ -63,6 +63,9 @@ public final class PneumaticConstants {
 
     /** Maximum pipe cells a route search will explore, as a safety valve against huge networks. */
     public static final int MAX_ROUTE_LENGTH = 256;
+
+    /** Maximum pipe cells in a single run; larger runs are rejected rather than half-scanned. */
+    public static final int MAX_NETWORK_PIPES = 4096;
 
     // ---- Carrier timing ---------------------------------------------------------------------
 
