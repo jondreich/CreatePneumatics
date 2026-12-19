@@ -1,0 +1,276 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "brass": "create:block/brass_block",
+    "engine": "create_pneumatics:block/brass_engine",
+    "door": "create_pneumatics:block/pneumatic_terminal_door",
+    "interior": "create_pneumatics:block/pneumatic_terminal_interior",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        12,
+        0
+      ],
+      "to": [
+        14,
+        13,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            3,
+            14,
+            4
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            3,
+            2,
+            4
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14,
+            3,
+            16,
+            4
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            2,
+            0,
+            14,
+            2
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "port_top"
+    },
+    {
+      "from": [
+        2,
+        3,
+        0
+      ],
+      "to": [
+        14,
+        4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            12,
+            14,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            12,
+            2,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14,
+            12,
+            16,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            2,
+            0,
+            14,
+            2
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "port_bottom"
+    },
+    {
+      "from": [
+        2,
+        4,
+        0
+      ],
+      "to": [
+        3,
+        12,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            4,
+            14,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            4,
+            2,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14,
+            4,
+            16,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            2,
+            0,
+            3,
+            2
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            2,
+            14,
+            3,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "port_left"
+    },
+    {
+      "from": [
+        13,
+        4,
+        0
+      ],
+      "to": [
+        14,
+        12,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4,
+            3,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            4,
+            2,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14,
+            4,
+            16,
+            12
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            13,
+            0,
+            14,
+            2
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            13,
+            14,
+            14,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "port_right"
+    },
+    {
+      "from": [
+        3,
+        4,
+        1.9
+      ],
+      "to": [
+        13,
+        12,
+        1.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            4,
+            13,
+            12
+          ],
+          "texture": "#interior"
+        }
+      },
+      "name": "port_back"
+    }
+  ]
+}

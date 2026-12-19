@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "brass": "create:block/brass_block",
+    "engine": "create_pneumatics:block/brass_engine",
+    "door": "create_pneumatics:block/pneumatic_terminal_door",
+    "interior": "create_pneumatics:block/pneumatic_terminal_interior",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        -0.01,
+        3
+      ],
+      "to": [
+        13,
+        -0.01,
+        13
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#interior"
+        }
+      },
+      "name": "port_back"
+    }
+  ]
+}

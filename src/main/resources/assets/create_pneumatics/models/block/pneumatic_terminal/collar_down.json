@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "brass": "create:block/brass_block",
+    "engine": "create_pneumatics:block/brass_engine",
+    "door": "create_pneumatics:block/pneumatic_terminal_door",
+    "interior": "create_pneumatics:block/pneumatic_terminal_interior",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "from": [
+        4.25,
+        -0.01,
+        4.25
+      ],
+      "to": [
+        11.75,
+        -0.01,
+        11.75
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.25,
+            4.25,
+            11.75,
+            11.75
+          ],
+          "texture": "#interior"
+        }
+      },
+      "name": "mouth"
+    }
+  ]
+}

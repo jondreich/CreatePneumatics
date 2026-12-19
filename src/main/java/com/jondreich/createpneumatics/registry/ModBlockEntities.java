@@ -54,8 +54,10 @@ public final class ModBlockEntities {
     }
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        // Sideless lookups get nothing: Create's Packager picks its inventory with one when placed, and must
+        // not mistake the terminal for it. Funnels, chutes and the terminals themselves always ask with a side.
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, PNEUMATIC_TERMINAL.get(),
-                (be, side) -> be.getItemHandler(side));
+                (be, side) -> side == null ? null : be.getItemHandler(side));
     }
 
     public static void commonSetup(FMLCommonSetupEvent event) {

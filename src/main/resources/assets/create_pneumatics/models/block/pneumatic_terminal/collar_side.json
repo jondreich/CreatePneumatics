@@ -1,0 +1,165 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "brass": "create:block/brass_block",
+    "engine": "create_pneumatics:block/brass_engine",
+    "door": "create_pneumatics:block/pneumatic_terminal_door",
+    "interior": "create_pneumatics:block/pneumatic_terminal_interior",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "from": [
+        2.5,
+        2.5,
+        0
+      ],
+      "to": [
+        13.5,
+        13.5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.5,
+            2.5,
+            13.5,
+            13.5
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            2.5,
+            2.5,
+            13.5,
+            13.5
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            2.5,
+            1,
+            13.5
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            15,
+            2.5,
+            16,
+            13.5
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            2.5,
+            0,
+            13.5,
+            1
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            2.5,
+            15,
+            13.5,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "flange"
+    },
+    {
+      "from": [
+        3.5,
+        3.5,
+        1
+      ],
+      "to": [
+        12.5,
+        12.5,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3.5,
+            3.5,
+            12.5,
+            12.5
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            1,
+            3.5,
+            2,
+            12.5
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14,
+            3.5,
+            15,
+            12.5
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            3.5,
+            1,
+            12.5,
+            2
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            3.5,
+            14,
+            12.5,
+            15
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "sleeve"
+    },
+    {
+      "from": [
+        4.25,
+        4.25,
+        -0.01
+      ],
+      "to": [
+        11.75,
+        11.75,
+        -0.01
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.25,
+            4.25,
+            11.75,
+            11.75
+          ],
+          "texture": "#interior"
+        }
+      },
+      "name": "mouth"
+    }
+  ]
+}

@@ -70,9 +70,16 @@ public final class PneumaticPonderScenes {
                 .setValue(PneumaticCompressorBlock.CLAMPED, clamped);
     }
 
+    /** An upright terminal with its pipe on {@code facing} and its door toward the viewer (south). */
     private static BlockState terminal(Direction facing) {
         return ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
-                .setValue(PneumaticTerminalBlock.FACING, facing);
+                .setValue(PneumaticTerminalBlock.FACING, facing)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH);
+    }
+
+    /** Ponder places blocks without neighbour updates, so open the Packager port by hand. */
+    private static BlockState withPort(BlockState terminal, Direction side) {
+        return terminal.setValue(PneumaticTerminalBlock.PORTS.get(side), true);
     }
 
     private static BlockState gauge(int power, Direction facing) {
@@ -365,12 +372,13 @@ public final class PneumaticPonderScenes {
         BlockPos sourcePos = util.grid().at(1, 1, 4);
         BlockPos destPos = util.grid().at(7, 1, 4);
         BlockPos packagerPos = util.grid().at(1, 1, 3);
-        BlockPos chestPos = util.grid().at(7, 1, 5);
+        BlockPos chestPos = util.grid().at(7, 1, 3);
 
-        placeBox(scene, util, 1, 1, 4, terminal(Direction.EAST));
+        // The Packager sits behind the source terminal with its hatch pointing at it.
+        placeBox(scene, util, 1, 1, 4, withPort(terminal(Direction.EAST), Direction.NORTH));
         placeBox(scene, util, 1, 1, 3, packager(Direction.SOUTH));
         placeBox(scene, util, 7, 1, 4, terminal(Direction.WEST));
-        placeBox(scene, util, 7, 1, 5, Blocks.CHEST.defaultBlockState());
+        placeBox(scene, util, 7, 1, 3, Blocks.CHEST.defaultBlockState());
         for (int x = 2; x <= 6; x++) {
             placeBox(scene, util, x, 1, 4, pipe(Direction.Axis.X, x > 2, x < 6));
         }
@@ -397,7 +405,7 @@ public final class PneumaticPonderScenes {
         showRun(scene, util, 2, 1, 4, 6, Direction.WEST);
         scene.idle(8);
         show(scene, util, 7, 1, 4);
-        show(scene, util, 7, 1, 5);
+        show(scene, util, 7, 1, 3);
         scene.idle(10);
 
         scene.overlay().showText(90)

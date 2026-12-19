@@ -1,27 +1,141 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "create_pneumatics:block/pneumatic_terminal"
+  "multipart": [
+    {
+      "when": {
+        "front": "south"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/body"
+      }
     },
-    "facing=east": {
-      "model": "create_pneumatics:block/pneumatic_terminal",
-      "y": 90
+    {
+      "when": {
+        "front": "west"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/body",
+        "y": 90
+      }
     },
-    "facing=south": {
-      "model": "create_pneumatics:block/pneumatic_terminal",
-      "y": 180
+    {
+      "when": {
+        "front": "north"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/body",
+        "y": 180
+      }
     },
-    "facing=west": {
-      "model": "create_pneumatics:block/pneumatic_terminal",
-      "y": 270
+    {
+      "when": {
+        "front": "east"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/body",
+        "y": 270
+      }
     },
-    "facing=up": {
-      "model": "create_pneumatics:block/pneumatic_terminal",
-      "x": 270
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_side"
+      }
     },
-    "facing=down": {
-      "model": "create_pneumatics:block/pneumatic_terminal",
-      "x": 90
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_up"
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/collar_down"
+      }
+    },
+    {
+      "when": {
+        "port_north": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_side"
+      }
+    },
+    {
+      "when": {
+        "port_east": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_side",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "port_south": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_side",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "port_west": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_side",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "port_up": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_up"
+      }
+    },
+    {
+      "when": {
+        "port_down": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_terminal/port_down"
+      }
     }
-  }
+  ]
 }

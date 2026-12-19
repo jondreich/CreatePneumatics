@@ -3,8 +3,11 @@ package com.jondreich.createpneumatics.block;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.simibubi.create.AllItems;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.filter.PackageFilterItem;
+import com.simibubi.create.content.logistics.packager.PackagerBlock;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,7 +17,10 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -22,29 +28,90 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 /**
- * Player-facing endpoint for a pressurized tube run. Buffers Create packages and sends them to a
- * terminal whose address filter matches; right-click with an address filter to configure, with a
- * package to insert, or empty-handed/shift to extract.
- * {@code facing} points from the terminal towards its pipe.
+ * Player-facing endpoint for a pressurized tube run, shaped as an upright brass teller cabinet.
+ * Buffers Create packages and sends them to a terminal whose address filter matches; right-click
+ * with an address filter to configure, with a package to insert, or empty-handed/shift to extract.
+ * {@code facing} points from the terminal towards its pipe (any face but the door); {@code front}
+ * is the horizontal side the door is on; {@code port_<dir>} is set where an adjacent Packager's
+ * hatch points at the terminal.
  */
-public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTerminalBlockEntity> {
+public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTerminalBlockEntity>, IWrenchable {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final DirectionProperty FRONT = DirectionProperty.create("front", Direction.Plane.HORIZONTAL);
+    public static final Map<Direction, BooleanProperty> PORTS = new EnumMap<>(Direction.class);
+    static {
+        for (Direction direction : Direction.values()) {
+            PORTS.put(direction, BooleanProperty.create("port_" + direction.getSerializedName()));
+        }
+    }
 
     public PneumaticTerminalBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FRONT, Direction.SOUTH);
+        for (BooleanProperty port : PORTS.values()) state = state.setValue(port, false);
+        registerDefaultState(state);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, FRONT);
+        PORTS.values().forEach(builder::add);
         super.createBlockStateDefinition(builder);
+    }
+
+    /** The door side: {@code preferred} unless the pipe is there, then the next free side clockwise. */
+    public static Direction doorSide(Direction pipe, Direction preferred) {
+        return preferred == pipe ? preferred.getClockWise() : preferred;
+    }
+
+    /** Whether {@code neighbor}, found on {@code side} of the terminal, is a Packager whose hatch points at it. */
+    public static boolean isPackagerHatchFacing(BlockState neighbor, Direction side) {
+        return neighbor.getBlock() instanceof PackagerBlock
+                && neighbor.hasProperty(PackagerBlock.FACING)
+                && neighbor.getValue(PackagerBlock.FACING) == side.getOpposite();
+    }
+
+    private static BlockState withPorts(BlockState state, BlockGetter level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            state = state.setValue(PORTS.get(side), isPackagerHatchFacing(level.getBlockState(pos.relative(side)), side));
+        }
+        return state;
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return state.setValue(PORTS.get(direction), isPackagerHatchFacing(neighborState, direction));
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Direction front = state.getValue(FRONT).getClockWise();
+        if (front == state.getValue(FACING)) front = front.getClockWise();
+        if (!level.isClientSide) {
+            level.setBlock(pos, state.setValue(FRONT, front), Block.UPDATE_ALL);
+            IWrenchable.playRotateSound(level, pos);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+        super.triggerEvent(state, level, pos, id, param);
+        var be = level.getBlockEntity(pos);
+        return be != null && be.triggerEvent(id, param);
     }
 
     @Override
@@ -54,34 +121,51 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
         Direction clickedFace = context.getClickedFace();
         BlockPos clickedPos = pos.relative(clickedFace.getOpposite());
 
-        // If placed against a pipe, face it directly.
+        Direction towardsPlayer = context.getHorizontalDirection().getOpposite();
+        Direction pipe = null;
+        // If placed against a pipe, attach to it directly; otherwise to any adjacent pipe.
         if (PneumaticNetwork.isPipe(level.getBlockState(clickedPos))) {
-            return defaultBlockState().setValue(FACING, clickedFace.getOpposite());
-        }
-        // Otherwise prefer any adjacent pipe.
-        for (Direction direction : Direction.values()) {
-            if (PneumaticNetwork.isPipe(level.getBlockState(pos.relative(direction)))) {
-                return defaultBlockState().setValue(FACING, direction);
+            pipe = clickedFace.getOpposite();
+        } else {
+            for (Direction direction : Direction.values()) {
+                if (PneumaticNetwork.isPipe(level.getBlockState(pos.relative(direction)))) {
+                    pipe = direction;
+                    break;
+                }
             }
         }
-        // Fall back to facing the player horizontally.
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        // With no pipe yet, expect it behind the cabinet.
+        if (pipe == null) pipe = towardsPlayer.getOpposite();
+        BlockState state = defaultBlockState().setValue(FACING, pipe).setValue(FRONT, doorSide(pipe, towardsPlayer));
+        return withPorts(state, level, pos);
     }
 
     @Override
     public BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        BlockState rotated = state.setValue(FACING, rotation.rotate(state.getValue(FACING)))
+                .setValue(FRONT, rotation.rotate(state.getValue(FRONT)));
+        for (Direction side : Direction.values()) {
+            rotated = rotated.setValue(PORTS.get(rotation.rotate(side)), state.getValue(PORTS.get(side)));
+        }
+        return rotated;
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        BlockState mirrored = state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
+                .setValue(FRONT, mirror.mirror(state.getValue(FRONT)));
+        for (Direction side : Direction.values()) {
+            mirrored = mirrored.setValue(PORTS.get(mirror.mirror(side)), state.getValue(PORTS.get(side)));
+        }
+        return mirrored;
     }
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
+        // Let the wrench item handle turning the door and picking the terminal up.
+        if (AllItems.WRENCH.isIn(stack)) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         if (stack.isEmpty()
                 || !(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -113,6 +197,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                 player.setItemInHand(hand, remainder);
             }
             terminal.setChanged();
+            terminal.openDoor();
             return ItemInteractionResult.SUCCESS;
         }
 
@@ -139,6 +224,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
             if (extracted.isEmpty()) continue;
             player.getInventory().placeItemBackInInventory(extracted);
             terminal.setChanged();
+            terminal.openDoor();
             return true;
         }
         return false;

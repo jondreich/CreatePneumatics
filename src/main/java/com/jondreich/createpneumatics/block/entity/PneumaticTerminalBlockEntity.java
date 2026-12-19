@@ -68,6 +68,13 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     private int displayedJourneyCount;
     private int lastSyncedBufferCount = -1;
     private int lastSyncedJourneyCount = -1;
+    /** Block event that swings the door open on clients. */
+    public static final int DOOR_EVENT = 1;
+    /** Door cycle in ticks: opens over the first 5, holds, closes over the last 6. */
+    public static final int DOOR_CYCLE = 20;
+    private static final float DOOR_OPEN_DEGREES = 100;
+    /** Client-only: ticks left in the current door cycle. */
+    private int doorTicks;
 
     public PneumaticTerminalBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -79,6 +86,35 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
 
     public ItemStackHandler getItemHandler(Direction side) {
         return inventory;
+    }
+
+    /** Swings the door open on every client watching this terminal. Server side only. */
+    public void openDoor() {
+        if (level != null && !level.isClientSide) {
+            level.blockEvent(worldPosition, getBlockState().getBlock(), DOOR_EVENT, 0);
+        }
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int param) {
+        if (id == DOOR_EVENT) {
+            if (level != null && level.isClientSide) doorTicks = DOOR_CYCLE;
+            return true;
+        }
+        return super.triggerEvent(id, param);
+    }
+
+    /** Door swing in degrees (0 closed) for rendering. */
+    public float getDoorAngle(float partialTicks) {
+        if (doorTicks <= 0) return 0;
+        float elapsed = DOOR_CYCLE - doorTicks + partialTicks;
+        float open;
+        if (elapsed < 5) open = elapsed / 5f;
+        else if (elapsed < DOOR_CYCLE - 6) open = 1;
+        else open = Math.max(0, (DOOR_CYCLE - elapsed) / 6f);
+        // Ease in and out so the door settles instead of snapping.
+        open = open * open * (3 - 2 * open);
+        return open * DOOR_OPEN_DEGREES;
     }
 
     public String getAddressFilter() {
@@ -105,6 +141,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     public boolean receiveCarrier(ItemStack payload) {
         if (payload.isEmpty() || !PackageItem.isPackage(payload)) return false;
         if (!(level instanceof ServerLevel serverLevel)) return false;
+        openDoor();
 
         BlockState state = getBlockState();
         Direction pipeSide = state.hasProperty(PneumaticTerminalBlock.FACING)
@@ -160,6 +197,10 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     @Override
     public void tick() {
         super.tick();
+        if (level != null && level.isClientSide) {
+            if (doorTicks > 0) doorTicks--;
+            return;
+        }
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         tickJourneys(serverLevel);
@@ -265,6 +306,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         inventory.extractItem(slot, 1, false);
         journeys.add(launched.get());
         setChanged();
+        openDoor();
     }
 
     private int findFirstNonEmptySlot() {
