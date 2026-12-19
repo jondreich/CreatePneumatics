@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": { "tag": "c:plates/brass" },
+    "I": { "tag": "c:ingots/brass" }
+  },
+  "pattern": [" P ", "PIP", " P "],
+  "result": { "count": 4, "id": "create_pneumatics:pneumatic_carrier" }
+}

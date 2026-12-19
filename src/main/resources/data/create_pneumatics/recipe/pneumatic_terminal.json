@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": { "item": "create:brass_casing" },
+    "P": { "tag": "c:plates/brass" },
+    "I": { "tag": "c:ingots/brass" }
+  },
+  "pattern": [" P ", "PBP", " I "],
+  "result": { "count": 1, "id": "create_pneumatics:pneumatic_terminal" }
+}
