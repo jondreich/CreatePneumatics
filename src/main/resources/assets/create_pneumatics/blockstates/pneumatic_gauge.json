@@ -1,0 +1,38 @@
+{
+  "variants": {
+    "facing=north,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0" },
+    "facing=east,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0", "y": 90 },
+    "facing=south,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0", "y": 180 },
+    "facing=west,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0", "y": 270 },
+    "facing=up,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0", "x": 270 },
+    "facing=down,power=0": { "model": "create_pneumatics:block/pneumatic_gauge_power0", "x": 90 },
+
+    "facing=north,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1" },
+    "facing=east,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1", "y": 90 },
+    "facing=south,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1", "y": 180 },
+    "facing=west,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1", "y": 270 },
+    "facing=up,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1", "x": 270 },
+    "facing=down,power=1": { "model": "create_pneumatics:block/pneumatic_gauge_power1", "x": 90 },
+
+    "facing=north,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2" },
+    "facing=east,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2", "y": 90 },
+    "facing=south,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2", "y": 180 },
+    "facing=west,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2", "y": 270 },
+    "facing=up,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2", "x": 270 },
+    "facing=down,power=2": { "model": "create_pneumatics:block/pneumatic_gauge_power2", "x": 90 },
+
+    "facing=north,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3" },
+    "facing=east,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3", "y": 90 },
+    "facing=south,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3", "y": 180 },
+    "facing=west,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3", "y": 270 },
+    "facing=up,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3", "x": 270 },
+    "facing=down,power=3": { "model": "create_pneumatics:block/pneumatic_gauge_power3", "x": 90 },
+
+    "facing=north,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4" },
+    "facing=east,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4", "y": 90 },
+    "facing=south,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4", "y": 180 },
+    "facing=west,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4", "y": 270 },
+    "facing=up,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4", "x": 270 },
+    "facing=down,power=4": { "model": "create_pneumatics:block/pneumatic_gauge_power4", "x": 90 }
+  }
+}
