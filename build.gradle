@@ -79,6 +79,8 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Use a dedicated world so GameTest runs do not touch runServer/runClient's run/world.
+            programArguments.addAll '--world', 'gametest-world'
         }
 
         data {
