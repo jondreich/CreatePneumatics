@@ -56,11 +56,12 @@ public class PneumaticFunnelBlock extends Block implements IBE<PneumaticFunnelBl
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         Direction clickedFace = context.getClickedFace();
-        BlockPos placementPos = context.getClickedPos().relative(clickedFace);
+        BlockPos placementPos = context.getClickedPos();
+        BlockPos clickedPos = placementPos.relative(clickedFace.getOpposite());
 
         Direction facing = null;
         // Placed against a pipe face: face the pipe directly.
-        if (PneumaticNetwork.isPipe(level.getBlockState(context.getClickedPos()))) {
+        if (PneumaticNetwork.isPipe(level.getBlockState(clickedPos))) {
             facing = clickedFace.getOpposite();
         } else {
             // Otherwise prefer any adjacent pipe so the funnel attaches sensibly.
