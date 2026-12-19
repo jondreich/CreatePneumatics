@@ -3,6 +3,8 @@ package com.jondreich.createpneumatics.block;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.simibubi.create.content.logistics.box.PackageItem;
+import com.simibubi.create.content.logistics.filter.PackageFilterItem;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,8 +28,9 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
- * Player-facing endpoint for a pressurized tube run. Has a small buffer and sends items to the
- * nearest other terminal on the same run when there is enough pressure.
+ * Player-facing endpoint for a pressurized tube run. Buffers Create packages and sends them to a
+ * terminal whose address filter matches; right-click with an address filter to configure, with a
+ * package to insert, or empty-handed/shift to extract.
  * {@code facing} points from the terminal towards its pipe.
  */
 public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTerminalBlockEntity> {
@@ -79,26 +82,41 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
-        if (stack.isEmpty() || !(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
+        if (stack.isEmpty()
+                || !(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (level.isClientSide) return ItemInteractionResult.SUCCESS;
 
         if (player.isShiftKeyDown()) {
+            if (level.isClientSide) return ItemInteractionResult.SUCCESS;
             return extractFirst(terminal, player)
                     ? ItemInteractionResult.SUCCESS
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        ItemStack remainder = ItemHandlerHelper.insertItemStacked(terminal.getItemHandler(null), stack.copy(), false);
-        if (remainder.getCount() == stack.getCount()) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (stack.getItem() instanceof PackageFilterItem) {
+            if (!level.isClientSide) {
+                String address = PackageItem.getAddress(stack);
+                terminal.setAddressFilter(address.isBlank() ? "*" : address);
+            }
+            return ItemInteractionResult.SUCCESS;
         }
-        if (!player.isCreative()) {
-            player.setItemInHand(hand, remainder);
+
+        if (PackageItem.isPackage(stack)) {
+            if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+            ItemStack remainder = ItemHandlerHelper.insertItemStacked(
+                    terminal.getItemHandler(null), stack.copy(), false);
+            if (remainder.getCount() == stack.getCount()) {
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            }
+            if (!player.isCreative()) {
+                player.setItemInHand(hand, remainder);
+            }
+            terminal.setChanged();
+            return ItemInteractionResult.SUCCESS;
         }
-        terminal.setChanged();
-        return ItemInteractionResult.SUCCESS;
+
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override

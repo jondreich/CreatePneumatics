@@ -6,6 +6,7 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -16,8 +17,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -31,8 +33,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Filtered brass-funnel analogue for pressurized tubes. Handles extraction/injection and keeps
- * in-flight carrier journeys for items it launched.
+ * Filtered brass-funnel analogue for pressurized tubes. Moves Create packages between an adjacent
+ * inventory and the tube run, with Create-style filtering, and keeps in-flight journey state.
  */
 public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements CarrierReceiver {
     private final List<PneumaticTransport.Journey> journeys = new ArrayList<>();
@@ -62,15 +64,16 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
      */
     @Override
     public boolean receiveCarrier(ItemStack payload) {
-        if (payload.isEmpty()) return false;
+        if (payload.isEmpty() || !PackageItem.isPackage(payload)) return false;
         if (!(level instanceof ServerLevel serverLevel)) return false;
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof PneumaticFunnelBlock)) return false;
         if (state.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.INSERT) return false;
-        if (!filtering.test(payload)) return false;
+        if (filtering != null && !filtering.test(payload)) return false;
 
         Direction facing = state.getValue(PneumaticFunnelBlock.FACING);
         BlockPos inventoryPos = worldPosition.relative(facing.getOpposite());
+        if (!serverLevel.isLoaded(inventoryPos)) return false;
         IItemHandler handler = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK, inventoryPos, facing);
         if (handler == null) return false;
 
@@ -80,8 +83,7 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
         ItemStack remainder = ItemHandlerHelper.insertItemStacked(handler, payload.copy(), false);
         if (!remainder.isEmpty()) {
             // Extremely unlikely after a successful simulation; never void or duplicate it.
-            Vec3 drop = Vec3.atCenterOf(worldPosition);
-            serverLevel.addFreshEntity(new ItemEntity(serverLevel, drop.x, drop.y, drop.z, remainder));
+            Block.popResource(serverLevel, worldPosition, remainder.copy());
         }
         setChanged();
         return true;
@@ -93,14 +95,20 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         if (!journeys.isEmpty()) {
+            boolean changed = false;
             Iterator<PneumaticTransport.Journey> iterator = journeys.iterator();
             while (iterator.hasNext()) {
                 PneumaticTransport.Journey journey = iterator.next();
-                if (journey.tick(serverLevel)) {
+                double before = journey.progressBlocks();
+                boolean finished = journey.tick(serverLevel);
+                if (finished) {
                     iterator.remove();
-                    setChanged();
+                    changed = true;
+                } else if (journey.progressBlocks() != before) {
+                    changed = true;
                 }
             }
+            if (changed) setChanged();
         }
 
         if (++tickCounter >= PneumaticConstants.TRANSFER_INTERVAL_TICKS) {
@@ -113,28 +121,31 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof PneumaticFunnelBlock)) return;
         if (state.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.EXTRACT) return;
+        if (filtering == null) return;
 
         Direction facing = state.getValue(PneumaticFunnelBlock.FACING);
         BlockPos inventoryPos = worldPosition.relative(facing.getOpposite());
+        if (!serverLevel.isLoaded(inventoryPos)) return;
         IItemHandler handler = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK, inventoryPos, facing);
         if (handler == null) return;
 
-        Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition, this::isDestination);
-        if (route.isEmpty()) return;
-        PneumaticNetwork.Route path = route.get();
-
-        // Never pull an item we could not launch: pressure check happens before extraction.
-        if (!PneumaticTransport.canLaunch(serverLevel, worldPosition, path)) return;
-
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack inSlot = handler.getStackInSlot(slot);
-            if (inSlot.isEmpty() || !filtering.test(inSlot)) continue;
+            if (inSlot.isEmpty() || !PackageItem.isPackage(inSlot) || !filtering.test(inSlot)) continue;
 
-            int amount = Math.min(inSlot.getCount(), inSlot.getMaxStackSize());
-            ItemStack simulated = handler.extractItem(slot, amount, true);
-            if (simulated.isEmpty() || !filtering.test(simulated)) continue;
+            ItemStack simulated = handler.extractItem(slot, 1, true);
+            if (simulated.isEmpty() || !PackageItem.isPackage(simulated)) continue;
+            if (!filtering.test(simulated)) continue;
 
-            ItemStack extracted = handler.extractItem(slot, simulated.getCount(), false);
+            Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition,
+                    pos -> isDestination(serverLevel, pos, simulated));
+            if (route.isEmpty()) continue;
+            PneumaticNetwork.Route path = route.get();
+
+            // Never pull a package we could not launch: pressure check happens before extraction.
+            if (!PneumaticTransport.canLaunch(serverLevel, worldPosition, path)) continue;
+
+            ItemStack extracted = handler.extractItem(slot, 1, false);
             if (extracted.isEmpty()) continue;
 
             Optional<PneumaticTransport.Journey> launched =
@@ -148,26 +159,29 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
             // Refund on unexpected launch failure (e.g. pressure changed between check and launch).
             ItemStack remainder = ItemHandlerHelper.insertItemStacked(handler, extracted, false);
             if (!remainder.isEmpty()) {
-                Vec3 drop = Vec3.atCenterOf(worldPosition);
-                serverLevel.addFreshEntity(new ItemEntity(serverLevel, drop.x, drop.y, drop.z, remainder));
+                Block.popResource(serverLevel, worldPosition, remainder.copy());
             }
             setChanged();
             return;
         }
     }
 
-    private boolean isDestination(BlockPos pos) {
-        if (!level.isLoaded(pos)) return false;
-        BlockState state = level.getBlockState(pos);
-        if (state.is(ModBlocks.PNEUMATIC_TERMINAL.get())) return true;
-        return !pos.equals(worldPosition)
-                && state.getBlock() instanceof PneumaticFunnelBlock
+    private boolean isDestination(ServerLevel serverLevel, BlockPos pos, ItemStack packageStack) {
+        if (!serverLevel.isLoaded(pos)) return false;
+        if (pos.equals(worldPosition)) return false;
+        BlockState state = serverLevel.getBlockState(pos);
+        if (state.is(ModBlocks.PNEUMATIC_TERMINAL.get())) {
+            return serverLevel.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal
+                    && terminal.matchesAddress(packageStack);
+        }
+        return state.getBlock() instanceof PneumaticFunnelBlock
                 && state.getValue(PneumaticFunnelBlock.MODE) == PneumaticFunnelBlock.Mode.INSERT;
     }
 
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        if (clientPacket) return;
         journeys.clear();
         journeys.addAll(PneumaticTransport.loadJourneys(tag, "Journeys", registries));
     }
@@ -175,7 +189,27 @@ public class PneumaticFunnelBlockEntity extends SmartBlockEntity implements Carr
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        if (clientPacket) return;
         tag.put("Journeys", PneumaticTransport.saveJourneys(journeys, registries));
+    }
+
+    @Override
+    public void destroy() {
+        if (level instanceof ServerLevel serverLevel) {
+            for (PneumaticTransport.Journey journey : journeys) {
+                int id = journey.carrierEntityId();
+                if (id >= 0) {
+                    Entity entity = serverLevel.getEntity(id);
+                    if (entity != null) entity.discard();
+                }
+                ItemStack payload = journey.payload();
+                if (!payload.isEmpty()) {
+                    Block.popResource(serverLevel, worldPosition, payload.copy());
+                }
+            }
+            journeys.clear();
+        }
+        super.destroy();
     }
 
     /**
