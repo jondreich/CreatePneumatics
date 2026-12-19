@@ -1,4 +1,6 @@
 {
   "modmenu.descriptionTranslation.create_pneumatics": "Pneumatic systems for Create.",
-  "itemGroup.create_pneumatics": "Create Pneumatics"
+  "itemGroup.create_pneumatics": "Create Pneumatics",
+  "block.create_pneumatics.pressurized_fluid_pipe": "Pressurized Fluid Pipe",
+  "block.create_pneumatics.pressurized_glass_fluid_pipe": "Pressurized Glass Fluid Pipe"
 }

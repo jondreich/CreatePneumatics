@@ -1,14 +1,47 @@
 package com.jondreich.createpneumatics;
 
+import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
+import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.simibubi.create.content.fluids.pipes.TransparentStraightPipeRenderer;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+
+import java.util.Map;
 
 // This class will not load on dedicated servers. Accessing client side code from here is safe.
 @Mod(value = CreatePneumatics.MODID, dist = Dist.CLIENT)
 public class CreatePneumaticsClient {
-    public CreatePneumaticsClient(ModContainer container) {
-        // Client-only setup goes here. Register a config screen with:
-        // container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    public CreatePneumaticsClient(IEventBus modEventBus, ModContainer container) {
+        BrassPipeAttachmentModel.initPartials();
+        modEventBus.addListener(CreatePneumaticsClient::wrapPipeModels);
+        modEventBus.addListener(CreatePneumaticsClient::registerRenderers);
+    }
+
+    /** Draws rims, connectors and brackets on our pipes, as Create does for its own via PipeAttachmentModel. */
+    private static void wrapPipeModels(ModelEvent.ModifyBakingResult event) {
+        Map<ModelResourceLocation, BakedModel> models = event.getModels();
+        wrap(models, ModBlocks.PRESSURIZED_FLUID_PIPE.get(), true);
+        wrap(models, ModBlocks.PRESSURIZED_GLASS_FLUID_PIPE.get(), false);
+    }
+
+    private static void wrap(Map<ModelResourceLocation, BakedModel> models, Block block, boolean ao) {
+        for (BlockState state : block.getStateDefinition().getPossibleStates())
+            models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                    (location, model) -> new BrassPipeAttachmentModel(model, ao));
+    }
+
+    /** Renders the fluid inside glass pipes. */
+    private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.PRESSURIZED_GLASS_FLUID_PIPE.get(), TransparentStraightPipeRenderer::new);
     }
 }

@@ -1,5 +1,9 @@
 package com.jondreich.createpneumatics;
 
+import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.jondreich.createpneumatics.registry.ModCreativeTabs;
+import com.jondreich.createpneumatics.registry.ModItems;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -17,6 +21,10 @@ public class CreatePneumatics {
     // The constructor for the mod class is the first code that is run when your mod is loaded.
     // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public CreatePneumatics(IEventBus modEventBus, ModContainer modContainer) {
+        ModBlocks.register(modEventBus);
+        ModBlockEntities.register(modEventBus);
+        ModItems.register(modEventBus);
+        ModCreativeTabs.register(modEventBus);
         LOGGER.info("Create Pneumatics initialized");
     }
 }

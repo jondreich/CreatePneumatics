@@ -1,0 +1,7 @@
+{
+  "parent": "create:block/fluid_pipe/l_x",
+  "textures": {
+    "0": "create_pneumatics:block/brass_pipes_connected",
+    "particle": "create:block/brass_block"
+  }
+}
