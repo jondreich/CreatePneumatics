@@ -125,7 +125,7 @@ Whole-number friendliness is intentional: with density from 2 to 10 AIR/pipe map
 | 10 pipes | 100 AIR | 40 AIR/s (2.5 s) | 15 AIR | 20 AIR | Reference build; 60 AIR is 6 AIR/pipe = 5 blocks/s. |
 | 25 pipes | 250 AIR | 100 AIR/s (2.5 s) | 30 AIR | 50 AIR | Longer main line; refill cost per trip still scales linearly. |
 
-Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fills in 1.25 s and can sustain ~5.3 package trips/s of air budget, subject to endpoint dispatch caps. Place each compressor with a pipe on its `facing` face, kinetic input on its back face, and any adjacent air block; it draws stress according to `COMPRESSOR_STRESS_IMPACT`.
+Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fills in 1.25 s and can sustain ~5.3 package trips/s of air budget, subject to endpoint dispatch caps. Place each compressor so it clamps a pipe running across its `facing` side (pipe `AXIS` parallel to its shaft), drive its through-shaft from either side face, and leave any adjacent air block; it draws stress according to `COMPRESSOR_STRESS_IMPACT`. Compressors along one run can share a single shaft. A pipe that meets the compressor end-on is not clamped and receives no AIR.
 
 ## Limitations and known caveats
 

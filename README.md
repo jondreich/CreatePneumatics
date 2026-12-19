@@ -19,7 +19,7 @@ A brass-tube transport network for Create packages. Compressors fill connected p
 | Item / block | What it does |
 |---|---|
 | **Pressurized Fluid Pipe** | Straight brass glass pressure pipe. Segments connect end-to-end along one axis (no corner turns), forming one *run*. Wrenching rotates the pipe a quarter turn. It still works as a Create fluid pipe and connects to copper pipes at its ends. |
-| **Pneumatic Compressor** | Adds AIR to the run it touches. `facing` is the pipe side; the shaft is on the back face, so it needs rotational force from behind. Also needs at least one adjacent air block. Goggles show RPM, intake, and pipe status. |
+| **Pneumatic Compressor** | A brass steam-engine body that clamps around a pipe running across its front (`facing`) and adds AIR to that run. Its shaft passes through both side faces, parallel to the pipe, so several compressors along one run can share a shaft. A pipe whose end meets the compressor is not clamped. Also needs at least one adjacent air block. Goggles show RPM, intake, and clamp status. |
 | **Pneumatic Terminal** | Frogport-like package port attached to a pressurized pipe. Package-only 9-slot buffer; default address filter `"*"` (matches all). Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from its address component (blank becomes `"*"`); right-click with a package to insert; empty-hand or shift-right-click to extract. Pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does not match its own address filter. Dispatches one package per 10 ticks to the nearest other terminal whose address matches (`PackageItem.matchAddress`); arrivals are tried in adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) and fall back to dropping the package. |
 | **Pneumatic Gauge** | Dial attached to a pipe. Shows the run's pressure density (AIR per pipe) as a needle state `power` 0-4: 0 empty, 1 below minimum, 2 at least 2, 3 at least 6, 4 at least 8 (thresholds derived from `PneumaticConstants`). |
 
@@ -40,11 +40,11 @@ All numbers are defined in `PneumaticConstants.java` and computed in `PneumaticM
 1. Capacity = `10 × 10 = 100 AIR`.
 2. One compressor at 128 RPM fills at `4 × 10 = 40 AIR/s`, so an empty run fills in `100 / 40 = 2.5 s` (regardless of run length, because both capacity and fill rate scale with pipe count).
 3. A 10-block package trip costs `5 + 10 = 15 AIR`, leaving 85 AIR; the compressor refills that in 0.375 s.
-4. Setup: compressor with its front face against the pipe, rotational force on its back face, and any adjacent air block; run of 10 pipes; terminals attached to the pipes.
+4. Setup: compressor clamped across the pipe run, rotational force into either side face, and any adjacent air block; run of 10 pipes; terminals attached to the pipes.
 
 ### Controls and usage
 
- - **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). The compressor is a horizontal kinetic block: point its `facing` at the pipe, with the shaft input on the opposite (back) face. Machines clamp onto any adjacent tube cell.
+ - **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). The compressor faces a neighbouring pipe that runs across one of its sides, and its shaft runs through the two side faces parallel to that pipe; with no such pipe it lines its shaft up with a neighbouring shaft, or otherwise faces away from the player. Machines clamp onto any adjacent tube cell.
 - **Terminal filtering and behavior:** Right-click a terminal with a Create Package Filter (`create:package_filter`) to set its address filter from the filter item's address (`*` default, blank resets to `*`). Right-click with a package to insert it, empty-hand/shift-right-click to take one out. Terminals move Create packages only: arrivals are inserted into adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) or dropped if nothing accepts them.
 - **Terminal:** Package-only 9-slot buffer with a default address filter of `"*"` (matches all).
   - Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from the filter's address component; a blank address becomes `"*"`.

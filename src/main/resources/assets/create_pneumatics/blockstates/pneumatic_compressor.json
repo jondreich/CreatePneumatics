@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=east": {
-      "model": "create_pneumatics:block/pneumatic_compressor",
+    "clamped=false,facing=north": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block_unclamped"
+    },
+    "clamped=true,facing=north": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block"
+    },
+    "clamped=false,facing=east": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block_unclamped",
       "y": 90
     },
-    "facing=north": {
-      "model": "create_pneumatics:block/pneumatic_compressor"
+    "clamped=true,facing=east": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block",
+      "y": 90
     },
-    "facing=south": {
-      "model": "create_pneumatics:block/pneumatic_compressor",
+    "clamped=false,facing=south": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block_unclamped",
       "y": 180
     },
-    "facing=west": {
-      "model": "create_pneumatics:block/pneumatic_compressor",
+    "clamped=true,facing=south": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block",
+      "y": 180
+    },
+    "clamped=false,facing=west": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block_unclamped",
+      "y": 270
+    },
+    "clamped=true,facing=west": {
+      "model": "create_pneumatics:block/pneumatic_compressor/block",
       "y": 270
     }
   }

@@ -40,9 +40,9 @@ public class PneumaticSystemGameTests {
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
     public static void terminalsExchangeItemsUsingCompressorPressure(GameTestHelper helper) {
-        BlockPos motor = new BlockPos(0, 1, 1);
-        BlockPos cog = new BlockPos(1, 1, 1);
-        BlockPos compressor = new BlockPos(2, 1, 1);
+        // Compressor clamped across the first pipe from the south, its shaft driven along X from the west.
+        BlockPos motor = new BlockPos(2, 1, 2);
+        BlockPos compressor = new BlockPos(3, 1, 2);
         BlockPos pipe1 = new BlockPos(3, 1, 1);
         BlockPos pipe2 = new BlockPos(4, 1, 1);
         BlockPos pipe3 = new BlockPos(5, 1, 1);
@@ -52,10 +52,8 @@ public class PneumaticSystemGameTests {
 
         helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.get().defaultBlockState()
                 .setValue(BlockStateProperties.FACING, Direction.EAST));
-        helper.setBlock(cog, AllBlocks.COGWHEEL.get().defaultBlockState()
-                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.EAST));
+                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.NORTH));
         helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));

@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 /**
- * Turns rotational force + adjacent air into AIR pressure in the attached brass pipe run.
+ * Turns rotational force + adjacent air into AIR pressure in the brass pipe run clamped across its front.
  */
 public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
     public PneumaticCompressorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -33,7 +33,7 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
 
         Direction facing = getBlockState().getValue(PneumaticCompressorBlock.HORIZONTAL_FACING);
         BlockPos pipePos = worldPosition.relative(facing);
-        if (!PneumaticNetwork.isPipe(serverLevel, pipePos)) return;
+        if (!serverLevel.isLoaded(pipePos) || !isClamped()) return;
 
         PneumaticNetworkData data = PneumaticNetworkData.get(serverLevel);
         PneumaticNetwork.Network network = data.networkAt(serverLevel, pipePos);
@@ -42,6 +42,11 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
         double power = PneumaticMath.compressorPowerFraction(getSpeed());
         double gain = PneumaticMath.fillPerSecond(network.pipeCount(), power) / 20.0;
         data.addAir(network, gain);
+    }
+
+    /** A brass pipe runs across the compressor's front, parallel to its crankshaft. End-on pipes do not count. */
+    public boolean isClamped() {
+        return level != null && PneumaticCompressorBlock.isClampedAt(level, worldPosition, getBlockState());
     }
 
     public boolean hasAdjacentAir(LevelReader level) {
@@ -58,9 +63,7 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
 
         float speed = getSpeed();
         boolean hasAir = hasAdjacentAir(level);
-        Direction facing = getBlockState().getValue(PneumaticCompressorBlock.HORIZONTAL_FACING);
-        boolean hasPipe = level != null
-                && PneumaticNetwork.isPipe(level.getBlockState(worldPosition.relative(facing)));
+        boolean hasPipe = isClamped();
         boolean running = speed != 0 && hasAir && hasPipe;
 
         tooltip.add(Component.literal("Pneumatic Compressor")
@@ -71,7 +74,7 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
                 .withStyle(running ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         tooltip.add(Component.literal("  Air intake: " + (hasAir ? "OK" : "Blocked"))
                 .withStyle(hasAir ? ChatFormatting.GRAY : ChatFormatting.RED));
-        tooltip.add(Component.literal("  Pipe: " + (hasPipe ? "Connected" : "Missing"))
+        tooltip.add(Component.literal("  Pipe: " + (hasPipe ? "Clamped" : "Not clamped (must run across the front)"))
                 .withStyle(hasPipe ? ChatFormatting.GRAY : ChatFormatting.RED));
 
         return true;
