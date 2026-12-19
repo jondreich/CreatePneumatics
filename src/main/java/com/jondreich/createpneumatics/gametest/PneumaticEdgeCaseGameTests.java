@@ -6,6 +6,7 @@ import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
+import com.jondreich.createpneumatics.menu.PneumaticTerminalMenu;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
@@ -38,6 +39,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.SlotItemHandler;
 
 import java.util.List;
 
@@ -277,9 +279,11 @@ public class PneumaticEdgeCaseGameTests {
                     + terminal.getAddressFilter(), pos);
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
         helper.useBlock(pos, player);
+        player.setShiftKeyDown(false);
         if (countHandlerPackages(terminal.getItemHandler(null)) != 0)
-            helper.fail("Empty-hand right-click should extract the terminal buffer", pos);
+            helper.fail("Shift-right-click should extract the terminal's single door slot", pos);
         ItemStack extracted = findPackageInPlayer(player, "alpha");
         if (extracted.isEmpty())
             helper.fail("Extracted package should be placed in the player's inventory", pos);
@@ -293,6 +297,57 @@ public class PneumaticEdgeCaseGameTests {
             helper.fail("Right-click with a blank package filter should reset address filter to *, got "
                     + terminal.getAddressFilter(), pos);
 
+        helper.succeed();
+    }
+
+    /**
+     * The terminal interface is a single package door slot (plus the 36 player slots) wired to the
+     * block entity's package-only handler, and shift-click moves packages between them.
+     */
+    @GameTest(template = "empty")
+    public static void terminalInterfaceHasSingleDoorSlot(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
+        PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(pos);
+
+        if (terminal.getItemHandler(null).getSlots() != 1
+                || PneumaticConstants.TERMINAL_SLOTS != 1)
+            helper.fail("Pneumatic Terminal buffer should have exactly one door slot", pos);
+
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        PneumaticTerminalMenu menu = new PneumaticTerminalMenu(0, player.getInventory(), terminal);
+        if (menu.slots.size() != 1 + 36)
+            helper.fail("Terminal interface should have 1 door slot and 36 player slots, got " + menu.slots.size(), pos);
+        if (!(menu.getSlot(0) instanceof SlotItemHandler slot)
+                || slot.getItemHandler() != terminal.getItemHandler(null))
+            helper.fail("Door slot is not backed by the terminal buffer", pos);
+
+        ItemStack packageStack = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 1)));
+        PackageItem.addAddress(packageStack, "door");
+        if (!menu.getSlot(0).mayPlace(packageStack))
+            helper.fail("Door slot should accept Create packages", pos);
+        if (menu.getSlot(0).mayPlace(new ItemStack(Items.IRON_INGOT)))
+            helper.fail("Door slot should reject non-package items", pos);
+
+        // Put a package into the player's inventory and shift-click it into the door slot.
+        player.getInventory().add(packageStack.copy());
+        int playerSlotIndex = -1;
+        for (int i = 1; i < menu.slots.size(); i++) {
+            if (PackageItem.isPackage(menu.getSlot(i).getItem())) {
+                playerSlotIndex = i;
+                break;
+            }
+        }
+        if (playerSlotIndex < 0) helper.fail("Test package missing from player inventory", pos);
+        menu.quickMoveStack(player, playerSlotIndex);
+        if (findPackageInHandler(terminal.getItemHandler(null), "door").isEmpty())
+            helper.fail("Shift-click should move a package from player inventory into the door slot", pos);
+
+        menu.quickMoveStack(player, 0);
+        if (countHandlerPackages(terminal.getItemHandler(null)) != 0)
+            helper.fail("Shift-click should move the door slot package back to the player", pos);
+        menu.removed(player);
         helper.succeed();
     }
 

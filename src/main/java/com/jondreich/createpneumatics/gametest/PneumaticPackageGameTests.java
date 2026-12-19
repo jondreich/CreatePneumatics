@@ -153,13 +153,20 @@ public class PneumaticPackageGameTests {
         PackageItem.addAddress(bPackage, "b");
         ItemStack cPackage = PackageItem.containing(List.of(new ItemStack(Items.GOLD_INGOT, 1)));
         PackageItem.addAddress(cPackage, "c");
+        // The terminal now has a single door slot, so queue the c-addressed package after the
+        // b-addressed one has left the slot.
         beA.getItemHandler(null).setStackInSlot(0, bPackage);
-        beA.getItemHandler(null).setStackInSlot(1, cPackage);
+        boolean[] cQueued = {false};
 
         helper.succeedWhen(() -> {
-            if (!beA.getItemHandler(null).getStackInSlot(0).isEmpty()
-                    || !beA.getItemHandler(null).getStackInSlot(1).isEmpty())
-                helper.fail("Source terminal still holds packages", terminalA);
+            if (!cQueued[0]) {
+                if (!beA.getItemHandler(null).getStackInSlot(0).isEmpty()) return;
+                beA.getItemHandler(null).setStackInSlot(0, cPackage);
+                cQueued[0] = true;
+                return;
+            }
+            if (!beA.getItemHandler(null).getStackInSlot(0).isEmpty())
+                helper.fail("Source terminal still holds its package", terminalA);
 
             ChestBlockEntity chestBBe = helper.getBlockEntity(chestB);
             ChestBlockEntity chestCBe = helper.getBlockEntity(chestC);

@@ -31,9 +31,14 @@
   "create_pneumatics.ponder.pneumatic_terminal.text_2": "A Packager with its hatch facing the terminal connects through a port on that side",
   "create_pneumatics.ponder.pneumatic_terminal.text_3": "Terminals pull packages from adjacent Packagers or inventories",
   "create_pneumatics.ponder.pneumatic_terminal.text_4": "Packages travel through the tubes to the nearest terminal whose address matches",
-  "create_pneumatics.ponder.pneumatic_terminal.text_5": "Terminals accept any address by default; use a Package Filter to restrict them",
+  "create_pneumatics.ponder.pneumatic_terminal.text_5": "Terminals accept any address by default; edit the address field on the terminal screen to restrict them",
   "create_pneumatics.ponder.pneumatic_terminal.text_6": "Packages move at a speed set by the run's air pressure",
   "create_pneumatics.ponder.pneumatic_terminal.text_7": "The receiving terminal hands packages to an adjacent inventory",
   "create_pneumatics.ponder.pneumatic_terminal.text_8": "Terminals stay upright, so a pipe can also meet them from below or above",
-  "create_pneumatics.ponder.pneumatic_terminal.text_9": "Terminals buffer up to nine packages and dispatch them as pressure allows"
+  "create_pneumatics.ponder.pneumatic_terminal.text_9": "Each terminal's single door slot holds one package until it is dispatched",
+  "create_pneumatics.gui.pneumatic_terminal.address_tooltip": "Delivery address",
+  "create_pneumatics.gui.pneumatic_terminal.address_empty": "Blank or * accepts every package",
+  "create_pneumatics.gui.pneumatic_terminal.address_wildcard": "Use * as a wildcard",
+  "create_pneumatics.gui.pneumatic_terminal.door_slot": "Door slot",
+  "create_pneumatics.gui.pneumatic_terminal.door_slot_hint": "Holds one package until it is dispatched"
 }
