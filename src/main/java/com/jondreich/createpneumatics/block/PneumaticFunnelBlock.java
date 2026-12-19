@@ -1,11 +1,16 @@
 package com.jondreich.createpneumatics.block;
 
 import com.jondreich.createpneumatics.block.entity.PneumaticFunnelBlockEntity;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -16,14 +21,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.util.StringRepresentable;
 
 /**
  * Brass-funnel analogue for pressurized tubes: attaches to a pipe, filters items, and either
  * extracts from the inventory behind it into the tube run or inserts tube arrivals into that inventory.
  * {@code facing} points from the funnel towards the pipe; the inventory is on the opposite side.
  */
-public class PneumaticFunnelBlock extends Block implements IBE<PneumaticFunnelBlockEntity> {
+public class PneumaticFunnelBlock extends Block implements IBE<PneumaticFunnelBlockEntity>, IWrenchable {
     public enum Mode implements StringRepresentable {
         EXTRACT,
         INSERT;
@@ -50,8 +54,39 @@ public class PneumaticFunnelBlock extends Block implements IBE<PneumaticFunnelBl
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getClickedFace().getOpposite();
-        return defaultBlockState().setValue(FACING, facing);
+        Level level = context.getLevel();
+        Direction clickedFace = context.getClickedFace();
+        BlockPos placementPos = context.getClickedPos().relative(clickedFace);
+
+        Direction facing = null;
+        // Placed against a pipe face: face the pipe directly.
+        if (PneumaticNetwork.isPipe(level.getBlockState(context.getClickedPos()))) {
+            facing = clickedFace.getOpposite();
+        } else {
+            // Otherwise prefer any adjacent pipe so the funnel attaches sensibly.
+            for (Direction direction : Direction.values()) {
+                if (PneumaticNetwork.isPipe(level.getBlockState(placementPos.relative(direction)))) {
+                    facing = direction;
+                    break;
+                }
+            }
+        }
+        if (facing == null) {
+            facing = context.getHorizontalDirection();
+        }
+        return defaultBlockState().setValue(FACING, facing).setValue(MODE, Mode.EXTRACT);
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        Level level = context.getLevel();
+        if (!level.isClientSide) {
+            BlockState toggled = state.setValue(MODE,
+                    state.getValue(MODE) == Mode.EXTRACT ? Mode.INSERT : Mode.EXTRACT);
+            level.setBlockAndUpdate(context.getClickedPos(), toggled);
+            IWrenchable.playRotateSound(level, context.getClickedPos());
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

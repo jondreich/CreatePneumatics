@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=north,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract"
+    },
+    "facing=east,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract",
+      "y": 90
+    },
+    "facing=south,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract",
+      "y": 180
+    },
+    "facing=west,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract",
+      "y": 270
+    },
+    "facing=up,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract",
+      "x": 270
+    },
+    "facing=down,mode=extract": {
+      "model": "create_pneumatics:block/pneumatic_funnel_extract",
+      "x": 90
+    },
+    "facing=north,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert"
+    },
+    "facing=east,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert",
+      "y": 90
+    },
+    "facing=south,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert",
+      "y": 180
+    },
+    "facing=west,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert",
+      "y": 270
+    },
+    "facing=up,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert",
+      "x": 270
+    },
+    "facing=down,mode=insert": {
+      "model": "create_pneumatics:block/pneumatic_funnel_insert",
+      "x": 90
+    }
+  }
+}
