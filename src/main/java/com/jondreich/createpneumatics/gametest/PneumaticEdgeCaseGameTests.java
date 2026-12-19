@@ -2,10 +2,8 @@ package com.jondreich.createpneumatics.gametest;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
-import com.jondreich.createpneumatics.block.PneumaticFunnelBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
-import com.jondreich.createpneumatics.block.entity.PneumaticFunnelBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
@@ -105,80 +103,6 @@ public class PneumaticEdgeCaseGameTests {
         helper.succeed();
     }
 
-    /** Wrenching a funnel toggles MODE while leaving FACING untouched. */
-    @GameTest(template = "empty")
-    public static void funnelWrenchTogglesModePreservingFacing(GameTestHelper helper) {
-        BlockPos pos = new BlockPos(1, 1, 1);
-        helper.setBlock(pos, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
-                .setValue(PneumaticFunnelBlock.FACING, Direction.EAST)
-                .setValue(PneumaticFunnelBlock.MODE, PneumaticFunnelBlock.Mode.EXTRACT));
-
-        Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        BlockPos absPos = helper.absolutePos(pos);
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absPos), Direction.UP, absPos, false);
-        UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND, hit);
-
-        BlockState first = helper.getBlockState(pos);
-        if (!(first.getBlock() instanceof IWrenchable wrenchable)) {
-            helper.fail("Pneumatic funnel is not wrenchable", pos);
-            return;
-        }
-        wrenchable.onWrenched(first, context);
-
-        BlockState toggled = helper.getBlockState(pos);
-        if (toggled.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.INSERT)
-            helper.fail("Expected EXTRACT -> INSERT after wrench, got " + toggled.getValue(PneumaticFunnelBlock.MODE), pos);
-        if (toggled.getValue(PneumaticFunnelBlock.FACING) != Direction.EAST)
-            helper.fail("Wrench changed funnel facing to " + toggled.getValue(PneumaticFunnelBlock.FACING), pos);
-
-        wrenchable.onWrenched(toggled, context);
-        BlockState toggledBack = helper.getBlockState(pos);
-        if (toggledBack.getValue(PneumaticFunnelBlock.MODE) != PneumaticFunnelBlock.Mode.EXTRACT)
-            helper.fail("Expected INSERT -> EXTRACT after second wrench, got " + toggledBack.getValue(PneumaticFunnelBlock.MODE), pos);
-        if (toggledBack.getValue(PneumaticFunnelBlock.FACING) != Direction.EAST)
-            helper.fail("Second wrench changed funnel facing to " + toggledBack.getValue(PneumaticFunnelBlock.FACING), pos);
-
-        helper.succeed();
-    }
-
-    /** An INSERT funnel rejects filtered-out payloads and inserts matching ones into its inventory. */
-    @GameTest(template = "empty_7x3x3")
-    public static void funnelInsertFiltersCarrierPayload(GameTestHelper helper) {
-        BlockPos pipe = new BlockPos(1, 1, 1);
-        BlockPos funnel = new BlockPos(2, 1, 1);
-        BlockPos chest = new BlockPos(3, 1, 1);
-
-        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
-        helper.setBlock(funnel, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
-                .setValue(PneumaticFunnelBlock.FACING, Direction.WEST)
-                .setValue(PneumaticFunnelBlock.MODE, PneumaticFunnelBlock.Mode.INSERT));
-        helper.setBlock(chest, Blocks.CHEST);
-
-        PneumaticFunnelBlockEntity be = helper.getBlockEntity(funnel);
-        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
-        PackageItem.addAddress(filter, "iron");
-        if (!be.getFiltering().setFilter(filter))
-            helper.fail("Could not set the funnel's package address filter", funnel);
-
-        ItemStack goldPackage = PackageItem.containing(List.of(new ItemStack(Items.GOLD_INGOT, 1)));
-        PackageItem.addAddress(goldPackage, "gold");
-        boolean rejected = be.receiveCarrier(goldPackage);
-        if (rejected) helper.fail("Filtered-out gold-addressed package should be rejected", funnel);
-        if (countChestPackages(helper, chest) != 0)
-            helper.fail("Rejected package must not enter the chest", chest);
-
-        ItemStack ironPackage = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 1)));
-        PackageItem.addAddress(ironPackage, "iron");
-        boolean accepted = be.receiveCarrier(ironPackage);
-        if (!accepted) helper.fail("Matching iron-addressed package should be accepted", funnel);
-        if (countChestPackageAddress(helper, chest, "iron") != 1)
-            helper.fail("Accepted iron-addressed package did not enter the chest", chest);
-        if (countChestPackages(helper, chest) != 1)
-            helper.fail("Chest should contain exactly the accepted package", chest);
-
-        helper.succeed();
-    }
-
     /** Launching a carrier deducts exactly tripCost(routeBlocks) from the attached run. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
     public static void terminalLaunchConsumesExactPressure(GameTestHelper helper) {
@@ -233,9 +157,6 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos terminalPipe = new BlockPos(0, 0, 0);
         BlockPos terminal = new BlockPos(1, 0, 0);
 
-        BlockPos funnelPipe = new BlockPos(3, 0, 0);
-        BlockPos funnel = new BlockPos(3, 1, 0);
-
         BlockPos compressorPipe = new BlockPos(6, 0, 0);
         BlockPos compressor = new BlockPos(6, 0, 1);
 
@@ -243,14 +164,11 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos gauge = new BlockPos(1, 2, 2);
 
         helper.setBlock(terminalPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
-        helper.setBlock(funnelPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
         helper.setBlock(compressorPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
         helper.setBlock(gaugePipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
 
         helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
-        helper.setBlock(funnel, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
-                .setValue(PneumaticFunnelBlock.FACING, Direction.DOWN));
         helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
                 .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.WEST));
         helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
@@ -258,7 +176,6 @@ public class PneumaticEdgeCaseGameTests {
 
         ServerLevel level = helper.getLevel();
         assertTouchesPipe(helper, level, terminal, terminalPipe, "terminal");
-        assertTouchesPipe(helper, level, funnel, funnelPipe, "funnel");
         assertTouchesPipe(helper, level, compressor, compressorPipe, "compressor");
         assertTouchesPipe(helper, level, gauge, gaugePipe, "gauge");
         helper.succeed();
@@ -374,7 +291,6 @@ public class PneumaticEdgeCaseGameTests {
     public static void machineAndCarrierRecipesLoad(GameTestHelper helper) {
         String[] recipeIds = {
                 "pneumatic_compressor",
-                "pneumatic_funnel",
                 "pneumatic_terminal",
                 "pneumatic_gauge"
         };

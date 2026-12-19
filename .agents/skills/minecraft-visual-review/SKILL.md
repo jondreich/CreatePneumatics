@@ -5,7 +5,7 @@ description: Grade Minecraft mod screenshots for rendering, model, texture, ligh
 
 # Minecraft visual review
 
-Review the images, not the intended design. For capture or client automation, use `.agents/skills/minecraft-testing/SKILL.md`; this skill starts once screenshots exist. For Create Pneumatics, current PR shots are normally in `docs/screenshots/` and cover `pneumatic_compressor`, `pneumatic_funnel`, `pneumatic_terminal`, `pneumatic_gauge`, and straight `pressurized_fluid_pipe`.
+Review the images, not the intended design. For capture or client automation, use `.agents/skills/minecraft-testing/SKILL.md`; this skill starts once screenshots exist. For Create Pneumatics, current PR shots are normally in `docs/screenshots/` and cover `pneumatic_compressor`, `pneumatic_terminal`, `pneumatic_gauge`, and straight `pressurized_fluid_pipe`.
 
 ## 1. Inspect every image
 
@@ -39,7 +39,7 @@ Look for concrete visual evidence of:
 - **Geometry:** z-fighting/coplanar flicker or stripes; X-ray/inside-out faces; wrong culling or ambient occlusion; dark seams, open caps, gaps, or overlaps at junctions; coplanar block-entity renderer and block-model surfaces.
 - **Placement:** incorrect blockstate rotation/facing. Where relevant, compare all six directions and every horizontal facing. Check floating/sunken parts and scale against the 16-pixel block grid and neighboring vanilla blocks.
 - **Lighting:** shadows/AO that disagree with adjacent blocks or world light, unexpectedly glowing/dark faces, and transparency-order artifacts in fluid/window overlays.
-- **Attachments and renderers:** pipes/tubes meeting machine ports without unexplained gaps or interpenetration; shafts, cogwheels, and motors aligned; funnels and terminals connected sensibly; filter/slot items centered and legible rather than floating or clipping; particles and entities appropriately scaled. Check package size against the tube interior and whether it visibly travels inside rather than through rails/walls.
+- **Attachments and renderers:** pipes/tubes meeting machine ports without unexplained gaps or interpenetration; shafts, cogwheels, and motors aligned; terminals connected sensibly; particles and entities appropriately scaled. Check package size against the tube interior and whether it visibly travels inside rather than through rails/walls.
 
 Only call a defect when the pixels support it. “Verify cullface/UVs” is appropriate when the cause is uncertain; a guessed implementation cause is not evidence.
 
@@ -48,7 +48,7 @@ Only call a defect when the pixels support it. “Verify cullface/UVs” is appr
 Compare with nearby vanilla and Create materials, not an abstract realism standard:
 
 - Match the 16px visual language, pixel density, palette, shading, and silhouette. Flag HD/noisy textures, smooth realism, tiny detail that turns to noise, or materials inconsistent with Create's andesite/brass/glass vocabulary.
-- Check that machine casings do not read as unrelated chests/packagers, and that terminals, insertion/extraction funnels, and gauges are distinguishable at gameplay distance. Important signals—gauge needle, filter icon, flow state—must remain readable.
+- Check that machine casings do not read as unrelated chests/packagers, and that terminals and gauges are distinguishable at gameplay distance. Important signals—gauge needle, flow state—must remain readable.
 - Check that visible shape agrees with the block's collision/hitbox role and connection direction. UI should follow Create's spacing, typography, colors, slots, and icon language.
 - Treat taste separately from defects: an unusual but coherent palette is a stylistic nit, while missing textures, holes, or broken rotations are implementation bugs.
 

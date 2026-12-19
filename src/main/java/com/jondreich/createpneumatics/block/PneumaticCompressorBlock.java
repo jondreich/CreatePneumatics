@@ -34,7 +34,7 @@ public class PneumaticCompressorBlock extends HorizontalKineticBlock implements 
     }
 
     /**
-     * Prefer facing an adjacent brass pipe (like the funnel/terminal) so the compressor output
+     * Prefer facing an adjacent brass pipe (like the terminal) so the compressor output
      * attaches to the run; the shaft stays on the opposite (back) face. Falls back to the
      * preferred shaft-facing direction, then normal horizontal placement.
      */

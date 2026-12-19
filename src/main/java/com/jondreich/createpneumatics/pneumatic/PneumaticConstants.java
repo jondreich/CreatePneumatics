@@ -69,19 +69,16 @@ public final class PneumaticConstants {
 
     // ---- Carrier timing ---------------------------------------------------------------------
 
-    /** How long a carrier waits at a terminal/funnel before trying to send the next item (ticks). */
+    /** How long a carrier waits at a terminal before trying to send the next package (ticks). */
     public static final int DISPATCH_INTERVAL_TICKS = 10;
 
-    /** Ticks a funnel/terminal waits between pulling/pushing checks (keeps inventories cheap). */
+    /** Ticks a terminal waits between pulling packages from adjacent inventories (keeps inventories cheap). */
     public static final int TRANSFER_INTERVAL_TICKS = 10;
 
     /** Ticks between pressure updates while a compressor ticks. */
     public static final int PRESSURE_UPDATE_INTERVAL_TICKS = 1;
 
-    // ---- Funnel / terminal defaults ---------------------------------------------------------
-
-    /** Number of filter slots exposed by a Brass Pneumatic Funnel (matches Create's brass funnel). */
-    public static final int FUNNEL_FILTER_SLOTS = 3;
+    // ---- Terminal defaults ------------------------------------------------------------------
 
     /** Number of item slots in a Pneumatic Terminal's buffer. */
     public static final int TERMINAL_SLOTS = 9;

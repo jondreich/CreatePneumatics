@@ -12,7 +12,7 @@ A Create addon mod for Minecraft 1.21.1 on NeoForge.
 
 ## The pneumatic system
 
-A brass-tube transport network for Create packages. Compressors fill connected pipe runs with AIR; funnels and terminals spend that AIR to move Create packages through the tubes. Full design and balance notes live in [docs/pneumatic-system.md](docs/pneumatic-system.md).
+A brass-tube transport network for Create packages. Compressors fill connected pipe runs with AIR; terminals spend that AIR to move Create packages through the tubes. Full design and balance notes live in [docs/pneumatic-system.md](docs/pneumatic-system.md).
 
 ### Blocks and items
 
@@ -20,7 +20,6 @@ A brass-tube transport network for Create packages. Compressors fill connected p
 |---|---|
 | **Pressurized Fluid Pipe** | Straight brass glass pressure pipe. Segments connect end-to-end along one axis (no corner turns), forming one *run*. Wrenching rotates the pipe a quarter turn. It still works as a Create fluid pipe and connects to copper pipes at its ends. |
 | **Pneumatic Compressor** | Adds AIR to the run it touches. `facing` is the pipe side; the shaft is on the back face, so it needs rotational force from behind. Also needs at least one adjacent air block. Goggles show RPM, intake, and pipe status. |
-| **Pneumatic Funnel** | Pipe endpoint for Create packages. `facing` points at the pipe; the inventory (or Packager) is behind the opposite face. Wrench toggles **EXTRACT** (pull matching packages from the inventory/Packager into the tubes) and **INSERT** (insert arriving packages into the inventory/Packager). Filters with Create item filters and Package Filters (address matching). |
 | **Pneumatic Terminal** | Frogport-like package port attached to a pressurized pipe. Package-only 9-slot buffer; default address filter `"*"` (matches all). Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from its address component (blank becomes `"*"`); right-click with a package to insert; empty-hand or shift-right-click to extract. Pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does not match its own address filter. Dispatches one package per 10 ticks to the nearest other terminal whose address matches (`PackageItem.matchAddress`); arrivals are tried in adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) and fall back to dropping the package. |
 | **Pneumatic Gauge** | Dial attached to a pipe. Shows the run's pressure density (AIR per pipe) as a needle state `power` 0-4: 0 empty, 1 below minimum, 2 at least 2, 3 at least 6, 4 at least 8 (thresholds derived from `PneumaticConstants`). |
 
@@ -41,20 +40,19 @@ All numbers are defined in `PneumaticConstants.java` and computed in `PneumaticM
 1. Capacity = `10 × 10 = 100 AIR`.
 2. One compressor at 128 RPM fills at `4 × 10 = 40 AIR/s`, so an empty run fills in `100 / 40 = 2.5 s` (regardless of run length, because both capacity and fill rate scale with pipe count).
 3. A 10-block package trip costs `5 + 10 = 15 AIR`, leaving 85 AIR; the compressor refills that in 0.375 s.
-4. Setup: compressor with its front face against the pipe, rotational force on its back face, and any adjacent air block; run of 10 pipes; terminals/funnels attached to the pipes.
+4. Setup: compressor with its front face against the pipe, rotational force on its back face, and any adjacent air block; run of 10 pipes; terminals attached to the pipes.
 
 ### Controls and usage
 
-- **Placement:** Funnels, terminals, and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). For funnels, the inventory/Packager must sit on the face opposite `facing`. The compressor is a horizontal kinetic block: point its `facing` at the pipe, with the shaft input on the opposite (back) face.
-- **Funnel modes:** Use a Create wrench on the funnel to toggle EXTRACT ↔ INSERT.
-- **Funnel filtering and behavior:** Right-click the filter slot on an exposed side of the funnel (a short click with an item sets the filter). It uses Create's filter system, including Package Filters (address matching), so whitelist/blacklist/etc. work as usual. Funnels move Create packages only: INSERT inserts arriving packages into the inventory/Packager behind it (a Packager unwraps the box into its facing inventory); EXTRACT pulls matching packages from the inventory/Packager behind it. The filter slot is not active on the pipe-facing axis.
+ - **Placement:** Terminals and gauges orient toward a pipe when placed against one (or toward an adjacent pipe). The compressor is a horizontal kinetic block: point its `facing` at the pipe, with the shaft input on the opposite (back) face. Machines clamp onto any adjacent tube cell.
+- **Terminal filtering and behavior:** Right-click a terminal with a Create Package Filter (`create:package_filter`) to set its address filter from the filter item's address (`*` default, blank resets to `*`). Right-click with a package to insert it, empty-hand/shift-right-click to take one out. Terminals move Create packages only: arrivals are inserted into adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) or dropped if nothing accepts them.
 - **Terminal:** Package-only 9-slot buffer with a default address filter of `"*"` (matches all).
   - Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from the filter's address component; a blank address becomes `"*"`.
   - Right-click with a package to insert it into the buffer. Empty-hand right-click, or shift-right-click with any item, extracts the first non-empty buffered package stack to the player.
   - Every 10 ticks the terminal pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does **not** match its own address filter.
   - Every 10 ticks it dispatches one buffered package to the nearest other terminal whose address filter matches the package (`PackageItem.matchAddress`). On arrival the package is offered to adjacent Packagers first (which unwrap the box into their facing inventory), then other adjacent inventories; if nothing accepts it, the package is dropped as a Create `PackageEntity`.
 - **Gauge:** The `power` property (0-4) tracks density and is refreshed every 5 ticks. It is a visual indicator, not a redstone source.
-- **Packages in transit:** A journey carries a Create `PackageItem` stack; the visible object is a Create `PackageEntity` (cardboard box). The journey data on the sending block entity is authoritative for payload and progress. If the visual disappears while its chunk is loaded, the journey aborts without delivering; it pauses while its current or destination chunk is unloaded. Terminals and funnels do not create packages themselves—use Create's Packager (`create:packager`).
+- **Packages in transit:** A journey carries a Create `PackageItem` stack; the visible object is a non-saved, non-interactable `PneumaticPackageEntity` rendered as a scaled Create package box sized to fit inside the tube. The journey data on the sending block entity is authoritative for payload and progress; the visual may be freely discarded and respawned from it. Journeys pause while their current or destination chunk is unloaded. Terminals do not create packages themselves—use Create's Packager (`create:packager`).
 
 ### Crafting recipes
 
@@ -64,7 +62,6 @@ All recipes are shaped and use Create brass materials (`c:plates/brass`, `c:ingo
 |---|---|---|
 | 4 × Pressurized Fluid Pipe | 2 brass plates + 1 brass ingot | `SIS` horizontally or `S`/`I`/`S` vertically |
 | 1 × Pneumatic Compressor | 2 brass plates + 2 Create shafts + 1 brass casing | `B`, `SCS`, `B` |
-| 1 × Pneumatic Funnel | 3 brass plates + 1 Create brass funnel + 1 brass ingot | `P`, `PFP`, `I` |
 | 1 × Pneumatic Terminal | 3 brass plates + 1 Create Package Frogport (`create:package_frogport`) + 1 brass ingot | `P`, `PFP`, `I` |
 | 1 × Pneumatic Gauge | 1 brass plate + 2 colorless glass blocks + 1 brass casing + 1 brass ingot | `P`, `GBG`, `I` |
 
@@ -78,7 +75,7 @@ Run the headless GameTest suite (starts the NeoForge GameTest server and checks 
 bash scripts/run-gametests.sh
 ```
 
-The suite covers pressure math, network scanning/routing, compressor fill and air-intake requirement, funnel filtering and delivery, terminal-to-terminal transport under compressor pressure, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge needle, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
+The suite covers pressure math, network scanning/routing, compressor fill and air-intake requirement, Create Packager to Terminal to Terminal to Packager delivery, address routing, terminal interaction and recipe loading, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge needle, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
 
 ## Development
 

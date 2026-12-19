@@ -2,7 +2,6 @@ package com.jondreich.createpneumatics.registry;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
-import com.jondreich.createpneumatics.block.entity.PneumaticFunnelBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
@@ -35,10 +34,6 @@ public final class ModBlockEntities {
                     (pos, state) -> new PneumaticCompressorBlockEntity(ModBlockEntities.PNEUMATIC_COMPRESSOR.get(), pos, state),
                     ModBlocks.PNEUMATIC_COMPRESSOR.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PneumaticFunnelBlockEntity>> PNEUMATIC_FUNNEL =
-            BLOCK_ENTITY_TYPES.register("pneumatic_funnel", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new PneumaticFunnelBlockEntity(ModBlockEntities.PNEUMATIC_FUNNEL.get(), pos, state),
-                    ModBlocks.PNEUMATIC_FUNNEL.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PneumaticTerminalBlockEntity>> PNEUMATIC_TERMINAL =
             BLOCK_ENTITY_TYPES.register("pneumatic_terminal", () -> BlockEntityType.Builder.of(

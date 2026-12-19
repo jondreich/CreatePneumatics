@@ -9,7 +9,7 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.AllBlocks;
-import com.simibubi.create.content.logistics.box.PackageEntity;
+import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.PackagerBlock;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
@@ -180,7 +180,7 @@ public class PneumaticPackageGameTests {
 
     /**
      * PneumaticTransport.launch rejects non-package payloads without spending AIR, and accepts a
-     * package with a single Create PackageEntity visual that is removed on discard.
+     * package with a single PneumaticPackageEntity visual that is removed on discard.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 100)
     public static void transportLaunchRejectsNonPackagesAndSpawnsSinglePackageVisual(GameTestHelper helper) {
@@ -245,10 +245,10 @@ public class PneumaticPackageGameTests {
         int entityId = journey.carrierEntityId();
         if (entityId < 0) helper.fail("Journey did not spawn a carrier visual");
         Entity visual = level.getEntity(entityId);
-        if (!(visual instanceof PackageEntity packageEntity)) {
-            helper.fail("Journey visual should be a Create PackageEntity");
+        if (!(visual instanceof PneumaticPackageEntity packageEntity)) {
+            helper.fail("Journey visual should be a PneumaticPackageEntity");
         } else if (!"visual".equals(PackageItem.getAddress(packageEntity.getBox()))) {
-            helper.fail("PackageEntity visual should carry the launched package");
+            helper.fail("PneumaticPackageEntity visual should carry the launched package");
         }
         if (countPackageEntitiesNear(level, absSource, "visual") != 1)
             helper.fail("Expected exactly one visual package entity for the journey");
@@ -292,7 +292,7 @@ public class PneumaticPackageGameTests {
     private static int countPackageEntitiesNear(ServerLevel level, BlockPos absPos, String address) {
         AABB area = new AABB(absPos).inflate(2);
         int count = 0;
-        for (PackageEntity entity : level.getEntitiesOfClass(PackageEntity.class, area)) {
+        for (PneumaticPackageEntity entity : level.getEntitiesOfClass(PneumaticPackageEntity.class, area)) {
             if (address.equals(PackageItem.getAddress(entity.getBox()))) count++;
         }
         return count;

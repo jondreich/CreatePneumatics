@@ -15,8 +15,6 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> PNEUMATIC_COMPRESSOR =
             ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_COMPRESSOR);
 
-    public static final DeferredItem<BlockItem> PNEUMATIC_FUNNEL =
-            ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_FUNNEL);
 
     public static final DeferredItem<BlockItem> PNEUMATIC_TERMINAL =
             ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_TERMINAL);

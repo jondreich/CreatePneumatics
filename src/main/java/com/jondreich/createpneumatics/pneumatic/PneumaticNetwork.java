@@ -22,7 +22,7 @@ import java.util.function.Predicate;
  * Connected component of pressurized tubes ("a run") plus route finding for carriers.
  *
  * <p>Pipes are our straight brass glass pipe ({@code pressurized_fluid_pipe}), which only joins other
- * pipe segments along its axis. Other machines (compressor, funnel, terminal, gauge) clamp onto any
+ * pipe segments along its axis. Other machines (compressor, terminal, gauge) clamp onto any
  * adjacent pipe cell; they are not part of the pipe graph themselves.
  */
 public final class PneumaticNetwork {

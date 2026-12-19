@@ -19,7 +19,6 @@ public final class ModCreativeTabs {
                     .displayItems((params, output) -> {
                         output.accept(ModItems.PRESSURIZED_FLUID_PIPE.get());
                         output.accept(ModItems.PNEUMATIC_COMPRESSOR.get());
-                        output.accept(ModItems.PNEUMATIC_FUNNEL.get());
                         output.accept(ModItems.PNEUMATIC_TERMINAL.get());
                         output.accept(ModItems.PNEUMATIC_GAUGE.get());
                     })

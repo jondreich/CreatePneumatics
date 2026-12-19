@@ -118,8 +118,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             if (!serverLevel.isLoaded(neighborPos)) continue;
             BlockState neighborState = serverLevel.getBlockState(neighborPos);
             if (PneumaticNetwork.isPipe(neighborState)) continue;
-            if (neighborState.is(ModBlocks.PNEUMATIC_FUNNEL.get())
-                    || neighborState.is(ModBlocks.PNEUMATIC_TERMINAL.get())) continue;
+            if (neighborState.is(ModBlocks.PNEUMATIC_TERMINAL.get())) continue;
             IItemHandler handler = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK,
                     neighborPos, side.getOpposite());
             if (handler == null) continue;
@@ -212,8 +211,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             if (!serverLevel.isLoaded(neighborPos)) continue;
             BlockState neighborState = serverLevel.getBlockState(neighborPos);
             if (PneumaticNetwork.isPipe(neighborState)) continue;
-            if (neighborState.is(ModBlocks.PNEUMATIC_FUNNEL.get())
-                    || neighborState.is(ModBlocks.PNEUMATIC_TERMINAL.get())) continue;
+            if (neighborState.is(ModBlocks.PNEUMATIC_TERMINAL.get())) continue;
             IItemHandler handler = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK,
                     neighborPos, side.getOpposite());
             if (handler == null) continue;
@@ -317,9 +315,9 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     public void destroy() {
         if (level instanceof ServerLevel serverLevel) {
             for (PneumaticTransport.Journey journey : journeys) {
-                boolean visualDiscarded = journey.discard(serverLevel);
+                journey.discard(serverLevel);
                 ItemStack payload = journey.payload();
-                if (visualDiscarded && !payload.isEmpty()) {
+                if (!payload.isEmpty()) {
                     Block.popResource(serverLevel, worldPosition, payload.copy());
                 }
             }

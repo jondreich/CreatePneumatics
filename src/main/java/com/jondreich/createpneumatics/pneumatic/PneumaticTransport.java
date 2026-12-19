@@ -1,5 +1,7 @@
 package com.jondreich.createpneumatics.pneumatic;
 
+import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
+import com.jondreich.createpneumatics.registry.ModEntities;
 import com.simibubi.create.content.logistics.box.PackageEntity;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import net.minecraft.core.BlockPos;
@@ -20,18 +22,16 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Dispatches and animates Create packages travelling through a pressurized pipe run.
  *
  * <p>A journey is simulated as a single moving point along the pipe-cell centers of a
- * {@link PneumaticNetwork.Route}. The visible carrier is a Create {@link PackageEntity} spawned from
- * the outbound {@link PackageItem} stack; the journey itself is authoritative for the payload,
- * destination and progress and is stored on the sending block entity so it survives chunk unloads.
- * The visual entity never owns any items: it is repositioned every tick and simply discarded on
- * arrival (or on cancellation). If the visual goes missing while its chunk is loaded (picked up,
- * killed or otherwise removed), the journey is aborted without delivering to prevent duplicating
+ * {@link PneumaticNetwork.Route}. The visible box is a non-saved, non-pickable
+ * {@link PneumaticPackageEntity} rendered from the outbound {@link PackageItem} stack; the journey
+ * itself is authoritative for the payload, destination and progress and is stored on the sending
+ * block entity so it survives chunk unloads. The visual owns no items and is simply discarded on
+ * arrival, cancellation, or chunk unload; it can be respawned from the journey without duplicating
  * the package.
  */
 public final class PneumaticTransport {
@@ -80,7 +80,6 @@ public final class PneumaticTransport {
         private ItemStack payload;
         private final double speedBlocksPerSecond;
         private double progressBlocks;
-        private UUID carrierUuid;
         private transient int carrierEntityId = -1;
 
         public Journey(PneumaticNetwork.Route route, ItemStack payload, double speedBlocksPerSecond) {
@@ -89,7 +88,6 @@ public final class PneumaticTransport {
             this.payload = payload.copy();
             this.speedBlocksPerSecond = speedBlocksPerSecond;
             this.progressBlocks = 0;
-            this.carrierUuid = UUID.randomUUID();
         }
 
         public ItemStack payload() {
@@ -140,62 +138,48 @@ public final class PneumaticTransport {
             return from.lerp(to, Math.max(0, Math.min(1, frac)));
         }
 
-        /**
-         * Resolve the visual carrier by entity id first, then by UUID (used after a reload where the
-         * numeric id is not persisted). Adopts the resolved id.
-         */
-        private PackageEntity resolveCarrier(ServerLevel level) {
+        /** Resolve the non-saved visual package entity by its transient entity id. */
+        private PneumaticPackageEntity resolveCarrier(ServerLevel level) {
             Entity entity = carrierEntityId >= 0 ? level.getEntity(carrierEntityId) : null;
-            if (entity instanceof PackageEntity packageEntity && !packageEntity.isRemoved()) {
+            if (entity instanceof PneumaticPackageEntity packageEntity && !packageEntity.isRemoved()) {
                 carrierEntityId = packageEntity.getId();
-                carrierUuid = packageEntity.getUUID();
                 return packageEntity;
-            }
-            if (carrierUuid != null) {
-                Entity byUuid = level.getEntity(carrierUuid);
-                if (byUuid instanceof PackageEntity packageEntity && !packageEntity.isRemoved()) {
-                    carrierEntityId = packageEntity.getId();
-                    return packageEntity;
-                }
             }
             return null;
         }
 
-        /**
-         * Spawn the visual Create package entity. Called exactly once from {@link #launch}; missing
-         * visuals are never respawned on tick (that would duplicate the package).
-         */
+        /** Spawn (or respawn) the purely visual package box at the current journey position. */
         private void ensureCarrier(ServerLevel level) {
-            PackageEntity existing = resolveCarrier(level);
+            PneumaticPackageEntity existing = resolveCarrier(level);
             if (existing != null) return;
 
             Vec3 pos = currentPosition();
-            PackageEntity entity = PackageEntity.fromItemStack(level, pos, payload.copy());
+            PneumaticPackageEntity entity = new PneumaticPackageEntity(ModEntities.PNEUMATIC_PACKAGE.get(), level);
+            entity.setBox(payload);
             entity.setNoGravity(true);
             entity.setInvulnerable(true);
             entity.setDeltaMovement(Vec3.ZERO);
             entity.setPos(pos.x, pos.y, pos.z);
             level.addFreshEntity(entity);
             carrierEntityId = entity.getId();
-            carrierUuid = entity.getUUID();
         }
 
         /**
-         * Advance the carrier by one game tick. Returns {@code true} once the journey is finished
-         * (delivered or aborted) so the owner can remove it.
+         * Advance the package by one game tick. Returns {@code true} once the journey is finished
+         * (delivered) so the owner can remove it.
          */
         public boolean tick(ServerLevel level) {
-            // Pause while the carrier's current chunk or the destination chunk is unloaded. Do not
+            // Pause while the package's current chunk or the destination chunk is unloaded. Do not
             // advance progress, spawn visuals, or drop the payload into an unloaded destination.
             if (!level.isLoaded(BlockPos.containing(currentPosition()))) return false;
             if (!level.isLoaded(destination)) return false;
 
-            PackageEntity carrier = resolveCarrier(level);
+            PneumaticPackageEntity carrier = resolveCarrier(level);
             if (carrier == null) {
-                // The visual disappeared while its chunk is loaded (picked up, killed or removed).
-                // Abort without delivering; clear the payload so nothing can be duplicated.
-                payload = ItemStack.EMPTY;
-                return true;
+                // The visual is non-persistent, so recreating it from the authoritative journey is safe.
+                ensureCarrier(level);
+                carrier = resolveCarrier(level);
+                if (carrier == null) return false;
             }
 
             progressBlocks += speedBlocksPerSecond / 20.0;
@@ -215,14 +199,13 @@ public final class PneumaticTransport {
         }
 
         /**
-         * Cancel this journey's visual without delivering or dropping the payload. The payload is
-         * left intact so the caller (e.g. a broken sending block entity) can drop it.
+         * Discard this journey's purely visual entity without delivering or dropping the payload.
+         * The payload stays intact so the caller can drop the authoritative copy.
          */
-        public boolean discard(ServerLevel level) {
-            PackageEntity carrier = resolveCarrier(level);
+        public void discard(ServerLevel level) {
+            PneumaticPackageEntity carrier = resolveCarrier(level);
             if (carrier != null) carrier.discard();
             carrierEntityId = -1;
-            return carrier != null;
         }
 
         private void deliver(ServerLevel level) {
@@ -263,7 +246,6 @@ public final class PneumaticTransport {
             tag.put("Payload", payload.saveOptional(registries));
             tag.putDouble("Speed", speedBlocksPerSecond);
             tag.putDouble("Progress", progressBlocks);
-            if (carrierUuid != null) tag.putUUID("CarrierUuid", carrierUuid);
             return tag;
         }
 
@@ -281,12 +263,10 @@ public final class PneumaticTransport {
             double progress = tag.getDouble("Progress");
             if (!Double.isFinite(speed) || speed <= 0) return null;
             if (!Double.isFinite(progress) || progress < 0) return null;
-            if (!tag.hasUUID("CarrierUuid")) return null;
 
             BlockPos destination = BlockPos.of(tag.getLong("Destination"));
             Journey journey = new Journey(new PneumaticNetwork.Route(List.copyOf(pipes), destination), payload, speed);
             journey.progressBlocks = progress;
-            journey.carrierUuid = tag.getUUID("CarrierUuid");
             return journey;
         }
     }

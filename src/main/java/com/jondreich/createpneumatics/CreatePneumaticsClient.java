@@ -1,11 +1,12 @@
 package com.jondreich.createpneumatics;
 
 import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
+import com.jondreich.createpneumatics.client.PneumaticPackageRenderer;
 import com.jondreich.createpneumatics.client.PneumaticCompressorClient;
-import com.jondreich.createpneumatics.client.PneumaticFunnelClient;
 import com.jondreich.createpneumatics.client.PneumaticTerminalClient;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.jondreich.createpneumatics.registry.ModEntities;
 import com.simibubi.create.content.fluids.pipes.TransparentStraightPipeRenderer;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.resources.model.BakedModel;
@@ -29,7 +30,6 @@ public class CreatePneumaticsClient {
         modEventBus.addListener(CreatePneumaticsClient::wrapPipeModels);
         modEventBus.addListener(CreatePneumaticsClient::registerRenderers);
         PneumaticCompressorClient.register(modEventBus);
-        PneumaticFunnelClient.register(modEventBus);
         PneumaticTerminalClient.register(modEventBus);
     }
 
@@ -48,5 +48,6 @@ public class CreatePneumaticsClient {
     /** Renders the fluid inside the pipe. */
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.PRESSURIZED_FLUID_PIPE.get(), TransparentStraightPipeRenderer::new);
+        event.registerEntityRenderer(ModEntities.PNEUMATIC_PACKAGE.get(), PneumaticPackageRenderer::new);
     }
 }
