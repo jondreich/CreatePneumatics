@@ -36,9 +36,9 @@ public class PneumaticCompressorGameTests {
                 .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
                 .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.EAST));
-        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(new BlockPos(4, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(new BlockPos(5, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(new BlockPos(4, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(new BlockPos(5, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
@@ -66,8 +66,8 @@ public class PneumaticCompressorGameTests {
                 .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
                 .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.EAST));
-        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(new BlockPos(4, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(new BlockPos(4, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
 
         // Seal every face of the compressor that is not already its shaft or pipe.
         BlockPos absCompressor = helper.absolutePos(compressor);

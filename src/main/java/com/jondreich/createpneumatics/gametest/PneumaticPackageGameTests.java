@@ -58,9 +58,9 @@ public class PneumaticPackageGameTests {
                 .setValue(PackagerBlock.POWERED, false));
         helper.setBlock(terminalA, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.SOUTH));
-        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(terminalB, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
         helper.setBlock(destPackager, AllBlocks.PACKAGER.get().defaultBlockState()
@@ -125,11 +125,11 @@ public class PneumaticPackageGameTests {
 
         helper.setBlock(terminalA, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
-        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe4, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe5, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe4, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe5, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(terminalC, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.SOUTH));
         helper.setBlock(chestC, Blocks.CHEST);
@@ -192,9 +192,9 @@ public class PneumaticPackageGameTests {
 
         helper.setBlock(source, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
-        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(dest, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
 

@@ -36,8 +36,7 @@ public class CreatePneumaticsClient {
     /** Draws rims, connectors and brackets on our pipes, as Create does for its own via PipeAttachmentModel. */
     private static void wrapPipeModels(ModelEvent.ModifyBakingResult event) {
         Map<ModelResourceLocation, BakedModel> models = event.getModels();
-        wrap(models, ModBlocks.PRESSURIZED_FLUID_PIPE.get(), true);
-        wrap(models, ModBlocks.PRESSURIZED_GLASS_FLUID_PIPE.get(), false);
+        wrap(models, ModBlocks.PRESSURIZED_FLUID_PIPE.get(), false);
     }
 
     private static void wrap(Map<ModelResourceLocation, BakedModel> models, Block block, boolean ao) {
@@ -46,8 +45,8 @@ public class CreatePneumaticsClient {
                     (location, model) -> new BrassPipeAttachmentModel(model, ao));
     }
 
-    /** Renders the fluid inside glass pipes. */
+    /** Renders the fluid inside the pipe. */
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.PRESSURIZED_GLASS_FLUID_PIPE.get(), TransparentStraightPipeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.PRESSURIZED_FLUID_PIPE.get(), TransparentStraightPipeRenderer::new);
     }
 }

@@ -6,7 +6,6 @@ import com.jondreich.createpneumatics.block.PneumaticFunnelBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
-import com.jondreich.createpneumatics.block.PressurizedGlassFluidPipeBlock;
 import com.simibubi.create.foundation.data.SharedProperties;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -30,10 +29,7 @@ public final class ModBlocks {
     }
 
     public static final DeferredBlock<PressurizedFluidPipeBlock> PRESSURIZED_FLUID_PIPE =
-            BLOCKS.register("pressurized_fluid_pipe", () -> new PressurizedFluidPipeBlock(brassPipe().forceSolidOn()));
-
-    public static final DeferredBlock<PressurizedGlassFluidPipeBlock> PRESSURIZED_GLASS_FLUID_PIPE =
-            BLOCKS.register("pressurized_glass_fluid_pipe", () -> new PressurizedGlassFluidPipeBlock(brassPipe().noOcclusion()));
+            BLOCKS.register("pressurized_fluid_pipe", () -> new PressurizedFluidPipeBlock(brassPipe().noOcclusion()));
 
     public static final DeferredBlock<PneumaticCompressorBlock> PNEUMATIC_COMPRESSOR =
             BLOCKS.register("pneumatic_compressor", () -> new PneumaticCompressorBlock(brassMachine()));

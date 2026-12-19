@@ -4,9 +4,9 @@ This document describes how the Create Pneumatics package-transport system works
 
 ## Core model
 
-A connected group of brass or glass pipes is a **run** (a network). Each run has exactly one scalar `AIR` value stored in the level's `SavedData`. There are no per-pipe pressure counters and no fluid-style simulation inside the pipes.
+A connected run of straight brass pipes is a **run** (a network). Each run has exactly one scalar `AIR` value stored in the level's `SavedData`. There are no per-pipe pressure counters and no fluid-style simulation inside the pipes.
 
-Pipes attach to devices by adjacency: compressors, funnels, terminals, and gauges are not part of the pipe graph, they simply touch a pipe cell and look up that pipe's run. Pipes connect according to their blockstate: brass pipes use Create `PipeBlock` face connections, glass pipes connect along their `AXIS`. Only Create packages (`PackageItem`) can enter the pneumatic system.
+Pipes attach to devices by adjacency: compressors, funnels, terminals, and gauges are not part of the pipe graph, they simply clamp onto any adjacent pipe cell and look up that pipe's run. Pipe segments are a single straight brass glass block and only join other segments along their `AXIS` (there are no corner turns or side branches). Only Create packages (`PackageItem`) can enter the pneumatic system.
 
 ### Constants and formulas
 
@@ -50,7 +50,7 @@ With `p = pipeCount`:
 
 - `PneumaticNetworkData` is a per-level `SavedData` saved under `create_pneumatics_pneumatic_networks`. It stores `Map<BlockPos, Double> airByAnchor`.
 - The key is the run's **canonical anchor**: after scanning the run, pipe positions are sorted by `BlockPos::asLong` and the lowest is the anchor. All devices touching that run read and write the same scalar.
-- `PneumaticNetwork.scan` does a flood fill from a pipe through matching pipe connections (both pipes must connect toward each other), skips unloaded positions, is capped at `MAX_ROUTE_LENGTH` cells, and returns the pipe list plus anchor.
+- `PneumaticNetwork.scan` does a flood fill from a pipe along its axis (adjacent segments of the same straight pipe with the same `AXIS`), skips unloaded positions, is capped at `MAX_ROUTE_LENGTH` cells, and returns the pipe list plus anchor.
 - There is **no topology cache**: `PneumaticNetworkData.networkAt` rescans on every call, so pipe placement/removal is reflected immediately even mid-tick (at the cost of a scan per lookup).
 - Non-finite pressure is sanitized: loading treats non-finite or negative AIR as 0; `getAir` returns 0 for non-finite/negative values and clamps to capacity; `setAir` maps NaN/negative to 0, maps +∞ to the capacity clamp, clamps to `[0, capacity]`, and marks the `SavedData` dirty only when the value changes by more than `1e-9`.
 
@@ -58,10 +58,10 @@ With `p = pipeCount`:
 
 ### Routing
 
-`PneumaticNetwork.findRoute(level, sourceDevice, destinationTest)` performs a pipe-connection-aware breadth-first search:
+`PneumaticNetwork.findRoute(level, sourceDevice, destinationTest)` performs an axis-aware breadth-first search:
 
 1. Seed the queue with every pipe adjacent to the source device that shows a connection toward the device (the route excludes device blocks).
-2. For each pipe cell, inspect adjacent non-pipe blocks only through faces the pipe connects toward (excluding the source device) and test them with `destinationTest`.
+2. For each pipe cell, inspect all adjacent non-pipe blocks (excluding the source device, since machines clamp onto any side of a tube cell) and test them with `destinationTest`.
 3. Expand through pipe connections only when both pipe states connect toward each other; unloaded positions are skipped.
 4. Reconstruct the pipe path from source-adjacent pipe to destination-adjacent pipe; `route.blocks()` is the number of pipe cells.
 
@@ -141,8 +141,8 @@ Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fil
 - **Anchor-based pressure resets:** pressure is keyed by the lowest pipe position. Adding or removing a pipe can change the anchor (for example, extending a run in the negative-coordinate direction), causing the run to be read at a new anchor with 0 AIR. Old anchor entries are not pruned from the save.
 - **One shared pool per run:** all branches and devices share the same AIR scalar; there is no per-branch pressure, flow direction, leakage, or pressure drop along the run.
 - **Endpoints required:** funnels only send to an address-matching terminal or an insert-mode funnel; terminals only send to another terminal whose address filter matches the package. No matching endpoint means no extraction/dispatch. Delivery drops packages at the destination if no inventory accepts them.
-- **Routing limits:** run scans and BFS route searches are capped at `MAX_ROUTE_LENGTH` (256) cells and only route through faces the pipe blockstate shows connected; routes pick the nearest matching endpoint by hop count only, with ties following block iteration order. Routes are fixed at launch—topology changes after launch do not reroute a journey.
+- **Routing limits:** run scans and BFS route searches are capped at `MAX_ROUTE_LENGTH` (256) cells and only traverse straight pipe segments along their axis; routes pick the nearest matching endpoint by hop count only, with ties following block iteration order. Routes are fixed at launch—topology changes after launch do not reroute a journey.
 - **Package visual is a Create `PackageEntity`:** it is a real Create package entity animated by the journey and does not own the payload. The journey is authoritative; if the visual disappears while loaded (picked up, killed, or removed), the journey aborts without delivering. Journeys pause while their current or destination chunk is unloaded. Breaking a sending terminal/funnel drops its journey payloads, but visual cleanup looks up the visual by numeric entity id only; the id is transient, so after a reload a sender broken before its next tick (which re-resolves the id by UUID) can leave an orphaned `PackageEntity`.
 - **Gauge power thresholds derive from constants:** `power` is 0 for non-finite/zero density, 1 below `MIN_AIR_PER_PIPE`, then splits the remaining span from minimum to `MAX_AIR_PER_PIPE` into low/high segments—with defaults: 0 empty, 1 below 2, 2 from 2 to <6, 3 from 6 to <8, 4 at least 8 AIR/pipe. It updates every 5 ticks and is a visual indicator, not a redstone source.
 - **Headless vs rendered testing:** `bash scripts/run-gametests.sh` runs the NeoForge GameTest server and validates logic, pressure values, routes, and transfers. It does not cover client rendering (gauge needle, pipe rims, package visuals) or visual particle/sound behavior; use `./gradlew runClient` for manual visual checks.
-- **Fluid-pipe inheritance:** the brass and glass pipes extend Create's `FluidPipeBlock`/`GlassFluidPipeBlock`, so they also transport Create fluids and connect to copper fluid pipes. Encasing into brass encased pipes is not implemented. Wrenching converts only straight pipes to/from glass; for non-straight pipes the wrench picks the axis closest to the click.
+- **Fluid-pipe inheritance / straight-only tubes:** the pipe extends Create's `GlassFluidPipeBlock`, so it also transports Create fluids and connects to copper fluid pipes at its ends. Encasing into brass encased pipes is not implemented. There is only one pipe type; wrenching rotates it a quarter turn, and it cannot turn corners — plan runs as straight lines with machines clamped onto tube cells or endpoints.

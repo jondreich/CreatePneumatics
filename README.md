@@ -18,7 +18,7 @@ A brass-tube transport network for Create packages. Compressors fill connected p
 
 | Item / block | What it does |
 |---|---|
-| **Pressurized Fluid Pipe** | Brass pressure pipe. Connected pipes form one *run*. Wrench a straight pipe to turn it into a **Pressurized Glass Fluid Pipe** (and back). Both still work as Create fluid pipes and connect to copper pipes. |
+| **Pressurized Fluid Pipe** | Straight brass glass pressure pipe. Segments connect end-to-end along one axis (no corner turns), forming one *run*. Wrenching rotates the pipe a quarter turn. It still works as a Create fluid pipe and connects to copper pipes at its ends. |
 | **Pneumatic Compressor** | Adds AIR to the run it touches. `facing` is the pipe side; the shaft is on the back face, so it needs rotational force from behind. Also needs at least one adjacent air block. Goggles show RPM, intake, and pipe status. |
 | **Pneumatic Funnel** | Pipe endpoint for Create packages. `facing` points at the pipe; the inventory (or Packager) is behind the opposite face. Wrench toggles **EXTRACT** (pull matching packages from the inventory/Packager into the tubes) and **INSERT** (insert arriving packages into the inventory/Packager). Filters with Create item filters and Package Filters (address matching). |
 | **Pneumatic Terminal** | Frogport-like package port attached to a pressurized pipe. Package-only 9-slot buffer; default address filter `"*"` (matches all). Right-click with a Create Package Filter (`create:package_filter`) to set the address filter from its address component (blank becomes `"*"`); right-click with a package to insert; empty-hand or shift-right-click to extract. Pulls packages from adjacent Packagers (any address) and from other adjacent inventories only when the package does not match its own address filter. Dispatches one package per 10 ticks to the nearest other terminal whose address matches (`PackageItem.matchAddress`); arrivals are tried in adjacent inventories/Packagers (a Packager unwraps the box into its facing inventory) and fall back to dropping the package. |
@@ -68,7 +68,7 @@ All recipes are shaped and use Create brass materials (`c:plates/brass`, `c:ingo
 | 1 × Pneumatic Terminal | 3 brass plates + 1 Create Package Frogport (`create:package_frogport`) + 1 brass ingot | `P`, `PFP`, `I` |
 | 1 × Pneumatic Gauge | 1 brass plate + 2 colorless glass blocks + 1 brass casing + 1 brass ingot | `P`, `GBG`, `I` |
 
-Pressurized Glass Fluid Pipe has no separate recipe: wrench a straight brass pipe. There is no Pneumatic Carrier recipe or item; packages come from Create's Packager.
+There is no separate glass pipe or Pneumatic Carrier item/recipe: all pipe segments are the same straight brass glass tube, and packages come from Create's Packager.
 
 ### Testing
 
@@ -78,7 +78,7 @@ Run the headless GameTest suite (starts the NeoForge GameTest server and checks 
 bash scripts/run-gametests.sh
 ```
 
-The suite covers pressure math, network scanning/routing, compressor fill and air-intake requirement, funnel filtering and delivery, terminal-to-terminal transport under compressor pressure, and brass pipe/glass pipe behavior. Headless tests do not verify rendered visuals (gauge needle, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
+The suite covers pressure math, network scanning/routing, compressor fill and air-intake requirement, funnel filtering and delivery, terminal-to-terminal transport under compressor pressure, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge needle, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
 
 ## Development
 

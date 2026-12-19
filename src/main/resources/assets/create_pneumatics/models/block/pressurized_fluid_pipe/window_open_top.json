@@ -1,0 +1,8 @@
+{
+  "parent": "create:block/fluid_pipe/window",
+  "textures": {
+    "0": "create_pneumatics:block/brass_glass_fluid_pipe_open_top",
+    "particle": "create:block/brass_block"
+  },
+  "render_type": "minecraft:cutout_mipped"
+}

@@ -30,7 +30,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -149,7 +148,7 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos funnel = new BlockPos(2, 1, 1);
         BlockPos chest = new BlockPos(3, 1, 1);
 
-        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(funnel, ModBlocks.PNEUMATIC_FUNNEL.get().defaultBlockState()
                 .setValue(PneumaticFunnelBlock.FACING, Direction.WEST)
                 .setValue(PneumaticFunnelBlock.MODE, PneumaticFunnelBlock.Mode.INSERT));
@@ -192,9 +191,9 @@ public class PneumaticEdgeCaseGameTests {
 
         helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
-        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
-        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().getAxisState(Direction.Axis.X));
+        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
         helper.setBlock(destChest, Blocks.CHEST);
@@ -228,9 +227,9 @@ public class PneumaticEdgeCaseGameTests {
         });
     }
 
-    /** Brass pipes visually connect toward each of our adjacent machines. */
+    /** Machines clamp onto an adjacent straight brass pipe regardless of the pipe's axis. */
     @GameTest(template = "empty_7x3x3")
-    public static void pipesConnectVisuallyToMachines(GameTestHelper helper) {
+    public static void machinesAttachToAdjacentPipes(GameTestHelper helper) {
         BlockPos terminalPipe = new BlockPos(0, 0, 0);
         BlockPos terminal = new BlockPos(1, 0, 0);
 
@@ -243,7 +242,6 @@ public class PneumaticEdgeCaseGameTests {
         BlockPos gaugePipe = new BlockPos(0, 2, 2);
         BlockPos gauge = new BlockPos(1, 2, 2);
 
-        // Place pipes first, then machines next to them so neighbor shape updates run.
         helper.setBlock(terminalPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
         helper.setBlock(funnelPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
         helper.setBlock(compressorPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
@@ -258,12 +256,12 @@ public class PneumaticEdgeCaseGameTests {
         helper.setBlock(gauge, ModBlocks.PNEUMATIC_GAUGE.get().defaultBlockState()
                 .setValue(PneumaticGaugeBlock.FACING, Direction.WEST));
 
-        helper.succeedWhen(() -> {
-            assertPipeConnects(helper, terminalPipe, Direction.EAST, "terminal");
-            assertPipeConnects(helper, funnelPipe, Direction.UP, "funnel");
-            assertPipeConnects(helper, compressorPipe, Direction.SOUTH, "compressor");
-            assertPipeConnects(helper, gaugePipe, Direction.EAST, "gauge");
-        });
+        ServerLevel level = helper.getLevel();
+        assertTouchesPipe(helper, level, terminal, terminalPipe, "terminal");
+        assertTouchesPipe(helper, level, funnel, funnelPipe, "funnel");
+        assertTouchesPipe(helper, level, compressor, compressorPipe, "compressor");
+        assertTouchesPipe(helper, level, gauge, gaugePipe, "gauge");
+        helper.succeed();
     }
 
     /**
@@ -388,12 +386,11 @@ public class PneumaticEdgeCaseGameTests {
         helper.succeed();
     }
 
-    private static void assertPipeConnects(GameTestHelper helper, BlockPos pipePos, Direction towards, String machineName) {
-        BlockState state = helper.getBlockState(pipePos);
-        if (!state.is(ModBlocks.PRESSURIZED_FLUID_PIPE.get()))
-            helper.fail("Expected a brass pipe at " + pipePos + ", got " + state, pipePos);
-        if (!state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(towards)))
-            helper.fail("Pipe did not visually connect " + towards + " to the " + machineName + ": " + state, pipePos);
+    private static void assertTouchesPipe(GameTestHelper helper, ServerLevel level,
+                                          BlockPos machine, BlockPos pipe, String name) {
+        if (!PneumaticNetwork.pipesAdjacentTo(level, helper.absolutePos(machine))
+                .contains(helper.absolutePos(pipe)))
+            helper.fail("The " + name + " did not recognize its adjacent pipe at " + pipe, machine);
     }
 
     private static int countChestPackages(GameTestHelper helper, BlockPos chestPos) {

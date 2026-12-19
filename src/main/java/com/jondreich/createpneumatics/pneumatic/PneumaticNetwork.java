@@ -4,7 +4,6 @@ import com.jondreich.createpneumatics.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -22,9 +21,9 @@ import java.util.function.Predicate;
 /**
  * Connected component of pressurized tubes ("a run") plus route finding for carriers.
  *
- * <p>Pipes are our two brass pipe blocks ({@code pressurized_fluid_pipe} and
- * {@code pressurized_glass_fluid_pipe}). Other machines (compressor, funnel, terminal) attach to a
- * run simply by being adjacent to one of its pipe blocks; they are not part of the pipe graph.
+ * <p>Pipes are our straight brass glass pipe ({@code pressurized_fluid_pipe}), which only joins other
+ * pipe segments along its axis. Other machines (compressor, funnel, terminal, gauge) clamp onto any
+ * adjacent pipe cell; they are not part of the pipe graph themselves.
  */
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
@@ -47,8 +46,7 @@ public final class PneumaticNetwork {
     }
 
     public static boolean isPipe(BlockState state) {
-        return state.is(ModBlocks.PRESSURIZED_FLUID_PIPE.get())
-                || state.is(ModBlocks.PRESSURIZED_GLASS_FLUID_PIPE.get());
+        return state.is(ModBlocks.PRESSURIZED_FLUID_PIPE.get());
     }
 
     public static boolean isPipe(ServerLevel level, BlockPos pos) {
@@ -56,15 +54,9 @@ public final class PneumaticNetwork {
         return isPipe(level.getBlockState(pos));
     }
 
-    /** Whether a pipe's state shows a connection towards the given direction. */
+    /** Whether a straight pipe runs along the given direction's axis. */
     public static boolean pipeConnectsTo(BlockState state, Direction direction) {
-        if (state.is(ModBlocks.PRESSURIZED_FLUID_PIPE.get())) {
-            return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction));
-        }
-        if (state.is(ModBlocks.PRESSURIZED_GLASS_FLUID_PIPE.get())) {
-            return state.getValue(RotatedPillarBlock.AXIS) == direction.getAxis();
-        }
-        return false;
+        return isPipe(state) && state.getValue(RotatedPillarBlock.AXIS) == direction.getAxis();
     }
 
     /**
@@ -101,23 +93,19 @@ public final class PneumaticNetwork {
         return new Network(pipes.get(0).immutable(), List.copyOf(pipes));
     }
 
-    /**
-     * Pipe blocks adjacent to a device position that actually connect towards the device.
-     */
+    /** Pipe blocks adjacent to a device position (machines clamp onto any side of a pipe). */
     public static List<BlockPos> pipesAdjacentTo(ServerLevel level, BlockPos devicePos) {
         List<BlockPos> result = new ArrayList<>();
         for (Direction direction : Direction.values()) {
             BlockPos neighbor = devicePos.relative(direction);
             if (!level.isLoaded(neighbor)) continue;
-            BlockState pipeState = level.getBlockState(neighbor);
-            if (!isPipe(pipeState)) continue;
-            if (!pipeConnectsTo(pipeState, direction.getOpposite())) continue;
+            if (!isPipe(level.getBlockState(neighbor))) continue;
             result.add(neighbor.immutable());
         }
         return result;
     }
 
-    /** True when the position touches at least one of our pipes that connects towards it. */
+    /** True when the position touches at least one of our pipes. */
     public static boolean touchesPipe(ServerLevel level, BlockPos devicePos) {
         return !pipesAdjacentTo(level, devicePos).isEmpty();
     }
@@ -146,10 +134,9 @@ public final class PneumaticNetwork {
             BlockPos pos = queue.poll();
             explored++;
 
-            // Check devices adjacent to this pipe cell that this pipe connects towards.
+            // Check machines adjacent to this pipe cell (clamped onto any side).
             BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
-                if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos neighbor = pos.relative(direction);
                 if (!level.isLoaded(neighbor)) continue;
                 if (isPipe(level, neighbor)) continue;

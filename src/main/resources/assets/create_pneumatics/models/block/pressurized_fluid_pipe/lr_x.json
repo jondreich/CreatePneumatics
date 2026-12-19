@@ -1,7 +1,0 @@
-{
-  "parent": "create:block/fluid_pipe/lr_x",
-  "textures": {
-    "0": "create_pneumatics:block/brass_pipes_connected",
-    "particle": "create:block/brass_block"
-  }
-}
