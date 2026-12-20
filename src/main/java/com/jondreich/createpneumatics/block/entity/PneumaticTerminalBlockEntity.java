@@ -38,6 +38,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -78,6 +79,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     /** Live run summary shown on goggles, synced to clients. */
     private double displayedSupplyRpm;
     private int displayedTubeLength;
+    private int displayedPackagesInTube;
     private int lastSyncedBufferCount = -1;
     private int lastSyncedJourneyCount = -1;
     /** Block event that swings the door open on clients. */
@@ -225,18 +227,23 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         }
     }
 
-    /** Refresh the run supply and tube length shown on goggles; returns true when they changed. */
+    /** Refresh the run supply, tube length and package count shown on goggles; true when they changed. */
     private boolean measureRunStats(ServerLevel serverLevel) {
         double supply = 0;
         int length = 0;
+        int packagesInTube = 0;
         PneumaticNetwork.Network network = PneumaticNetwork.networkAdjacentTo(serverLevel, worldPosition);
         if (network != null) {
             length = network.pipeCount();
             supply = PneumaticNetwork.supplyRpm(serverLevel, network);
+            packagesInTube = PneumaticNetwork.packagesInTube(serverLevel, network);
         }
-        if (Math.abs(supply - displayedSupplyRpm) > 1.0e-3 || length != displayedTubeLength) {
+        if (Math.abs(supply - displayedSupplyRpm) > 1.0e-3
+                || length != displayedTubeLength
+                || packagesInTube != displayedPackagesInTube) {
             displayedSupplyRpm = supply;
             displayedTubeLength = length;
+            displayedPackagesInTube = packagesInTube;
             return true;
         }
         return false;
@@ -252,18 +259,34 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         if (settled != state) serverLevel.setBlock(worldPosition, settled, Block.UPDATE_ALL);
     }
 
+    /** Active journeys owned by this terminal, for live congestion counting. */
+    public List<PneumaticTransport.Journey> getActiveJourneys() {
+        return Collections.unmodifiableList(journeys);
+    }
+
     private void tickJourneys(ServerLevel serverLevel) {
         if (journeys.isEmpty()) return;
+        // Live speed depends on the current run supply/length and every package in the run's tubes.
+        PneumaticNetwork.Network network = PneumaticNetwork.networkAdjacentTo(serverLevel, worldPosition);
+        double liveSpeed = Double.NaN;
+        if (network != null) {
+            double supply = PneumaticNetwork.supplyRpm(serverLevel, network);
+            int packagesInTube = Math.max(1, PneumaticNetwork.packagesInTube(serverLevel, network));
+            liveSpeed = PneumaticMath.carrierSpeed(supply, network.pipeCount(), packagesInTube);
+        }
         boolean changed = false;
         Iterator<PneumaticTransport.Journey> iterator = journeys.iterator();
         while (iterator.hasNext()) {
             PneumaticTransport.Journey journey = iterator.next();
-            double before = journey.progressBlocks();
-            boolean finished = journey.tick(serverLevel);
+            double beforeProgress = journey.progressBlocks();
+            double beforeSpeed = journey.speedBlocksPerSecond();
+            boolean finished = journey.tick(serverLevel,
+                    Double.isNaN(liveSpeed) ? beforeSpeed : liveSpeed);
             if (finished) {
                 iterator.remove();
                 changed = true;
-            } else if (journey.progressBlocks() != before) {
+            } else if (journey.progressBlocks() != beforeProgress
+                    || journey.speedBlocksPerSecond() != beforeSpeed) {
                 changed = true;
             }
         }
@@ -386,6 +409,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             displayedJourneyCount = tag.getInt("ActiveJourneys");
             displayedSupplyRpm = tag.getDouble("RunSupply");
             displayedTubeLength = Math.max(0, tag.getInt("RunLength"));
+            displayedPackagesInTube = Math.max(0, tag.getInt("RunPackages"));
             return;
         }
         if (tag.contains("Inventory")) inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
@@ -401,6 +425,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             tag.putInt("ActiveJourneys", journeys.size());
             tag.putDouble("RunSupply", displayedSupplyRpm);
             tag.putInt("RunLength", displayedTubeLength);
+            tag.putInt("RunPackages", displayedPackagesInTube);
             return;
         }
         tag.put("Inventory", inventory.serializeNBT(registries));
@@ -464,7 +489,8 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
                 PneumaticMath.airPerBlock(displayedSupplyRpm, displayedTubeLength)))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal(String.format(Locale.ROOT, "     Speed: %.1f blocks/s",
-                PneumaticMath.carrierSpeed(displayedSupplyRpm, displayedTubeLength)))
+                PneumaticMath.carrierSpeed(displayedSupplyRpm, displayedTubeLength,
+                        Math.max(1, displayedPackagesInTube))))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("     Buffered packages: " + buffered).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("     In transit: " + active).withStyle(ChatFormatting.GRAY));

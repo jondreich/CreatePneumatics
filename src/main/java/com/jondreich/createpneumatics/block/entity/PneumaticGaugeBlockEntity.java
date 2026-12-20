@@ -25,10 +25,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Measures the run the gauge is part of: its live supply (summed compressor RPM), tube length, resulting
- * air per block and package speed, and which way packages could travel through the gauge under the one-way
- * flow rules. Reading and travel are synced to clients, where the dial's pointer slides towards the end
- * packages travel to, further for faster packages, and eases there as Create's needles do.
+ * Measures the run the gauge is part of: its live supply (summed compressor RPM), tube length, packages
+ * currently in the tubes, resulting air per block and congested package speed, and which way packages could
+ * travel through the gauge under the one-way flow rules. Reading and travel are synced to clients, where the
+ * dial's pointer slides towards the end packages travel to, further for faster packages, and eases there as
+ * Create's needles do.
  */
 public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
     /** Which way packages could travel through the gauge, along its axis. */
@@ -56,6 +57,8 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     private double supplyRpm;
     /** Effective loaded tube length of the run in blocks, synced to clients. */
     private int tubeLength;
+    /** Packages currently in the run's tubes, synced to clients. */
+    private int packagesInTube;
     /** Last measured travel through the gauge, synced to clients. */
     private Travel travel = Travel.NONE;
 
@@ -131,21 +134,31 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         return tubeLength;
     }
 
+    public int getPackagesInTube() {
+        return packagesInTube;
+    }
+
     /** Live supply divided by tube length. */
     public double getAirPerBlock() {
         return PneumaticMath.airPerBlock(supplyRpm, tubeLength);
     }
 
-    /** Resulting package speed for the displayed supply and tube length. */
+    /** Resulting instantaneous package speed for the displayed supply, tube length and packages in tube. */
     public double getCarrierSpeed() {
-        return PneumaticMath.carrierSpeed(supplyRpm, tubeLength);
+        return PneumaticMath.carrierSpeed(supplyRpm, tubeLength, Math.max(1, packagesInTube));
     }
 
     /** Sets the displayed supply, tube length and travel directly; Ponder's level is client-side and never measures. */
     public void setDisplayedRun(double supplyRpm, int tubeLength, Travel shown) {
         this.supplyRpm = Double.isFinite(supplyRpm) && supplyRpm >= 0 ? supplyRpm : 0;
         this.tubeLength = Math.max(0, tubeLength);
+        this.packagesInTube = 0;
         this.travel = shown == null ? Travel.NONE : shown;
+    }
+
+    /** Sets the shown packages-in-tube count directly, for Ponder or tests. */
+    public void setDisplayedPackages(int packagesInTube) {
+        this.packagesInTube = Math.max(0, packagesInTube);
     }
 
     /** Sets the shown travel directly, for Ponder. */
@@ -163,6 +176,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         super.write(tag, registries, clientPacket);
         tag.putDouble("Supply", supplyRpm);
         tag.putInt("TubeLength", tubeLength);
+        tag.putInt("Packages", packagesInTube);
         tag.putByte("Travel", (byte) travel.ordinal());
     }
 
@@ -171,6 +185,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         super.read(tag, registries, clientPacket);
         if (tag.contains("Supply")) setDisplayedSupply(tag.getDouble("Supply"));
         if (tag.contains("TubeLength")) tubeLength = Math.max(0, tag.getInt("TubeLength"));
+        if (tag.contains("Packages")) packagesInTube = Math.max(0, tag.getInt("Packages"));
         int ordinal = tag.getByte("Travel");
         setDisplayedTravel(ordinal >= 0 && ordinal < Travel.values().length ? Travel.values()[ordinal] : Travel.NONE);
     }
@@ -189,11 +204,13 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
 
         double measuredSupply = 0;
         int measuredLength = 0;
+        int measuredPackages = 0;
         Travel measuredTravel = Travel.NONE;
         PneumaticNetwork.Network network = PneumaticNetwork.scan(serverLevel, worldPosition);
         if (network != null) {
             measuredLength = network.pipeCount();
             measuredSupply = PneumaticNetwork.supplyRpm(serverLevel, network);
+            measuredPackages = PneumaticNetwork.packagesInTube(serverLevel, network);
             Direction.Axis axis = getBlockState().getValue(RotatedPillarBlock.AXIS);
             measuredTravel = travelThrough(endpointsOf(serverLevel, network, axis),
                     axis.choose(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()));
@@ -201,10 +218,12 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
 
         boolean changed = Math.abs(supplyRpm - measuredSupply) > 1.0e-3
                 || tubeLength != measuredLength
+                || packagesInTube != measuredPackages
                 || travel != measuredTravel;
         if (changed) {
             supplyRpm = measuredSupply;
             tubeLength = measuredLength;
+            packagesInTube = measuredPackages;
             travel = measuredTravel;
             sendData();
         }
@@ -248,6 +267,8 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         tooltip.add(Component.literal("     Tube length: " + tubeLength + " blocks")
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal(String.format(Locale.ROOT, "     Air per block: %.1f", getAirPerBlock()))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("     Packages in tube: " + packagesInTube)
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal(String.format(Locale.ROOT, "     Speed: %.1f blocks/s", getCarrierSpeed()))
                 .withStyle(ChatFormatting.GRAY));

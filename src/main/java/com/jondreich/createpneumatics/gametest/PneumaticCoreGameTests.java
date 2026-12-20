@@ -60,7 +60,43 @@ public class PneumaticCoreGameTests {
                 || Math.abs(PneumaticMath.ticksPerBlock(16) - 1.25) > EPS)
             helper.fail("Unexpected ticksPerBlock values");
 
+        // Congestion: speed = 2*sqrt(air/block)/sqrt(packages in tube), cap applied after division.
+        double single = PneumaticMath.carrierSpeed(64, 16, 1);
+        if (Math.abs(single - 4.0) > EPS) helper.fail("One package should move at base speed 4, got " + single);
+        if (Math.abs(PneumaticMath.carrierSpeed(64, 16, 4) - single / 2) > EPS)
+            helper.fail("4x packages in tube should halve speed");
+        if (Math.abs(PneumaticMath.carrierSpeed(64, 16, 0) - single) > EPS)
+            helper.fail("A package count of 0 should be treated as 1");
+        if (Math.abs(PneumaticMath.carrierSpeed(256, 16, 4) - 2 * PneumaticMath.carrierSpeed(64, 16, 4)) > EPS)
+            helper.fail("4x air should double congested speed");
+        if (Math.abs(PneumaticMath.carrierSpeed(64, 16, 4) - 2 * PneumaticMath.carrierSpeed(64, 64, 4)) > EPS)
+            helper.fail("4x length should halve congested speed");
+        // Density 256 is 32 blocks/s raw, so 4 packages give 16 after division and cap; base-first cap would give 8.
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(256, 4) - 16.0) > EPS)
+            helper.fail("The 16 blocks/s cap applies after the congestion divisor");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(256, 16) - 8.0) > EPS)
+            helper.fail("16 packages at density 256 should give 8 blocks/s");
+
+        // Busy-line equilibrium: N = sendRate * length / speed and moment speed agree at 4*RPM/(L^2*sendRate).
+        checkBusyLine(helper, 256, 16, 2, 2.0, 16);
+        checkBusyLine(helper, 256, 16, 4, 1.0, 64);   // 2x send rate -> half speed
+        checkBusyLine(helper, 512, 16, 2, 4.0, 8);    // 2x air -> 2x speed
+        checkBusyLine(helper, 256, 32, 2, 0.5, 128);  // 2x length -> quarter speed
+
         helper.succeed();
+    }
+
+    private static void checkBusyLine(GameTestHelper helper, double rpm, int length, double sendRate,
+                                      double expectedBusySpeed, int expectedPackages) {
+        double busySpeed = 4 * rpm / (length * length * sendRate);
+        if (Math.abs(busySpeed - expectedBusySpeed) > EPS)
+            helper.fail("Expected busy-line speed " + expectedBusySpeed + ", got " + busySpeed);
+        double packages = sendRate * length / busySpeed;
+        if (Math.abs(packages - expectedPackages) > 1.0e-6)
+            helper.fail("Expected " + expectedPackages + " packages in tube at equilibrium, got " + packages);
+        double moment = PneumaticMath.carrierSpeed(rpm, length, expectedPackages);
+        if (Math.abs(moment - expectedBusySpeed) > EPS)
+            helper.fail("Moment speed " + moment + " should agree with busy-line speed " + expectedBusySpeed);
     }
 
     private static void checkSpeed(GameTestHelper helper, double supply, int length, double expected, String what) {

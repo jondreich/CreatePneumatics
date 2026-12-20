@@ -49,8 +49,9 @@ public final class PneumaticTransport {
     /**
      * Create a journey at the run's current live speed. Returns empty when the payload is not a Create
      * package, the route starts off a pipe, or the run has less than
-     * {@link PneumaticConstants#MIN_AIR_PER_BLOCK} supply per tube block. Speed is snapshotted for the
-     * journey, and launching spends no stored air (there is none).
+     * {@link PneumaticConstants#MIN_AIR_PER_BLOCK} supply per tube block. The initial speed accounts for
+     * the new package plus every package already in the run's tubes; each tick the owner recomputes the
+     * live congested speed. Launching spends no stored air (there is none).
      */
     public static Optional<Journey> launch(ServerLevel level, BlockPos sourceDevice,
                                            PneumaticNetwork.Route route, ItemStack payload) {
@@ -61,7 +62,8 @@ public final class PneumaticTransport {
         if (network == null) return Optional.empty();
 
         double supply = PneumaticNetwork.supplyRpm(level, network);
-        double speed = PneumaticMath.carrierSpeed(supply, network.pipeCount());
+        int packagesInTube = PneumaticNetwork.packagesInTube(level, network) + 1;
+        double speed = PneumaticMath.carrierSpeed(supply, network.pipeCount(), packagesInTube);
         if (speed <= 0) return Optional.empty();
 
         Journey journey = new Journey(route, payload.copy(), speed);
@@ -74,7 +76,8 @@ public final class PneumaticTransport {
         private final List<BlockPos> pipes;
         private final BlockPos destination;
         private ItemStack payload;
-        private final double speedBlocksPerSecond;
+        /** Current live speed, updated each tick from supply, tube length and packages in the run's tubes. */
+        private double speedBlocksPerSecond;
         private double progressBlocks;
         private transient int carrierEntityId = -1;
 
@@ -169,14 +172,25 @@ public final class PneumaticTransport {
         }
 
         /**
-         * Advance the package by one game tick. Returns {@code true} once the journey is finished
-         * (delivered) so the owner can remove it.
+         * Advance the package by one game tick at its currently stored speed. Journey owners normally call
+         * {@link #tick(ServerLevel, double)} with the live congested speed instead.
          */
         public boolean tick(ServerLevel level) {
+            return tick(level, speedBlocksPerSecond);
+        }
+
+        /**
+         * Advance the package by one game tick at {@code liveSpeedBlocksPerSecond}, updating the stored
+         * live speed. Returns {@code true} once the journey is finished (delivered) so the owner can remove it.
+         */
+        public boolean tick(ServerLevel level, double liveSpeedBlocksPerSecond) {
             // Pause while the package's current chunk or the destination chunk is unloaded. Do not
             // advance progress, spawn visuals, or drop the payload into an unloaded destination.
             if (!level.isLoaded(BlockPos.containing(currentPosition()))) return false;
             if (!level.isLoaded(destination)) return false;
+
+            speedBlocksPerSecond = Double.isFinite(liveSpeedBlocksPerSecond) && liveSpeedBlocksPerSecond >= 0
+                    ? liveSpeedBlocksPerSecond : 0;
 
             PneumaticPackageEntity carrier = resolveCarrier(level);
             if (carrier == null) {
@@ -265,7 +279,7 @@ public final class PneumaticTransport {
 
             double speed = tag.getDouble("Speed");
             double progress = tag.getDouble("Progress");
-            if (!Double.isFinite(speed) || speed <= 0) return null;
+            if (!Double.isFinite(speed) || speed < 0) return null;
             if (!Double.isFinite(progress) || progress < 0) return null;
 
             BlockPos destination = BlockPos.of(tag.getLong("Destination"));
