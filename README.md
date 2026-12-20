@@ -14,12 +14,17 @@ A Create addon mod for Minecraft 1.21.1 on NeoForge.
 
 ![Two Packager and Terminal pairs on a brass pipe run, with a compressor and a gauge, and a package in transit](docs/screenshots/01-overview.png)
 
+![Sample multi-compressor contraption: four compressors across two terminals supply a pipe run with an inline gauge, delivering a package to a destination chest](docs/screenshots/06-contraption.png)
+*Sample contraption: four compressors on two terminals share one pipe run and inline gauge, with a package in transit toward the destination chest.*
+
 | | |
 |---|---|
-| ![Pneumatic Terminal beside a Packager, door open as it sends a package](docs/screenshots/02-terminals.png) | ![Pneumatic Compressor standing on a terminal, driven by a creative motor](docs/screenshots/03-compressor.png) |
-| **Pneumatic Terminal** next to a Create Packager | **Pneumatic Compressor** coupled onto a terminal |
-| ![Pneumatic Gauge inline in a pressurized pipe run, its radio-dial pointer slid towards the receiving end](docs/screenshots/04-gauge.png) | ![Crafting recipes](docs/screenshots/05-recipes.png) |
-| **Pneumatic Gauge** reading which way and how fast packages travel | **Crafting recipes** |
+| ![Pneumatic Terminal beside a Packager, door open as it sends a package](docs/screenshots/02-terminals.png) | ![Pneumatic Compressor standing on a terminal, driven by a creative motor, with its small dark air-intake ports visible](docs/screenshots/03-compressor.png) |
+| **Pneumatic Terminal** next to a Create Packager | **Pneumatic Compressor** on a terminal; small intake ports visible on its top and side |
+| ![Close-up of compressors around a terminal showing the small dark intake ports, beside an inline gauge](docs/screenshots/07-compressor-intake-closeup.png) | ![Crafting recipes](docs/screenshots/05-recipes.png) |
+| **Compressor intake close-up** with the inline gauge | **Crafting recipes** |
+| ![Pneumatic Gauge inline in a pressurized pipe run, its radio-dial pointer slid towards the receiving end](docs/screenshots/04-gauge.png) |  |
+| **Pneumatic Gauge** reading which way and how fast packages travel |  |
 
 ## The pneumatic system
 
