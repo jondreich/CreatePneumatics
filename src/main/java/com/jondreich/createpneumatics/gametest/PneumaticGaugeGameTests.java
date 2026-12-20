@@ -46,17 +46,17 @@ public class PneumaticGaugeGameTests {
         expect(helper, List.of(end(5, PUSH), end(10, Flow.PASSIVE)), Travel.NONE,
                 "a terminal level with the gauge");
 
-        float full = PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, PneumaticConstants.MAX_AIR_PER_PIPE);
-        float slow = PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, PneumaticConstants.MIN_AIR_PER_PIPE);
-        float back = PneumaticGaugeBlockEntity.dialTargetFor(Travel.BACK, PneumaticConstants.MAX_AIR_PER_PIPE);
-        check(helper, Math.abs(full - 1) < 1e-4, "Full pressure forward should slide fully forward, got " + full);
-        check(helper, slow > 0 && slow < full, "Minimum pressure should slide a little, got " + slow);
-        check(helper, Math.abs(back + 1) < 1e-4, "Full pressure back should slide fully back, got " + back);
-        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, 1) == 0,
-                "Below minimum pressure the pointer should stay centred");
-        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.BOTH, PneumaticConstants.MAX_AIR_PER_PIPE) == 0,
+        float full = PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, PneumaticConstants.MAX_AIR_PER_BLOCK);
+        float slow = PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, PneumaticConstants.MIN_AIR_PER_BLOCK);
+        float back = PneumaticGaugeBlockEntity.dialTargetFor(Travel.BACK, PneumaticConstants.MAX_AIR_PER_BLOCK);
+        check(helper, Math.abs(full - 1) < 1e-4, "Max speed forward should slide fully forward, got " + full);
+        check(helper, slow > 0 && slow < full, "Minimum air/block should slide a little, got " + slow);
+        check(helper, Math.abs(back + 1) < 1e-4, "Max speed back should slide fully back, got " + back);
+        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.FORWARD, 0.5) == 0,
+                "Below minimum air/block the pointer should stay centred");
+        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.BOTH, PneumaticConstants.MAX_AIR_PER_BLOCK) == 0,
                 "Two-way travel should keep the pointer centred");
-        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.NONE, PneumaticConstants.MAX_AIR_PER_PIPE) == 0,
+        check(helper, PneumaticGaugeBlockEntity.dialTargetFor(Travel.NONE, PneumaticConstants.MAX_AIR_PER_BLOCK) == 0,
                 "No travel should keep the pointer centred");
         helper.succeed();
     }
@@ -69,14 +69,25 @@ public class PneumaticGaugeGameTests {
         helper.runAfterDelay(10, () -> {
             check(helper, gauge.getTravel() == Travel.NONE,
                     "Passive terminals should read no travel, got " + gauge.getTravel());
+            check(helper, gauge.getTubeLength() == 3,
+                    "Gauge should measure a 3-tube run, got " + gauge.getTubeLength());
+            check(helper, gauge.getCarrierSpeed() == 0,
+                    "Passive run should have zero speed, got " + gauge.getCarrierSpeed());
             CompressorRigs.onTop(helper, TERMINAL_A, 64, false);
             helper.runAfterDelay(10, () -> {
                 check(helper, gauge.getTravel() == Travel.FORWARD,
                         "A pusher to the west should read forward (east), got " + gauge.getTravel());
+                check(helper, Math.abs(gauge.getSupplyRpm() - 64) < 0.1,
+                        "Gauge should read 64 RPM supply, got " + gauge.getSupplyRpm());
+                double expectedSpeed = 2 * Math.sqrt(64.0 / 3.0);
+                check(helper, Math.abs(gauge.getCarrierSpeed() - expectedSpeed) < 0.05,
+                        "Gauge should read " + expectedSpeed + " blocks/s, got " + gauge.getCarrierSpeed());
                 CompressorRigs.drive(helper, TERMINAL_A.above().east(), Direction.WEST, -64);
                 helper.runAfterDelay(10, () -> {
                     check(helper, gauge.getTravel() == Travel.BACK,
                             "A sucker to the west should read back (west), got " + gauge.getTravel());
+                    check(helper, Math.abs(gauge.getSupplyRpm() - 64) < 0.1,
+                            "Reversed compressor should still supply 64 RPM, got " + gauge.getSupplyRpm());
                     helper.succeed();
                 });
             });

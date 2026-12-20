@@ -5,7 +5,6 @@ import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.AllBlocks;
@@ -76,8 +75,6 @@ public class PneumaticPackageGameTests {
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
         if (network == null || network.pipeCount() != 3)
             helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()), pipe1);
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        data.setAir(network, PneumaticMath.capacity(network.pipeCount()));
         CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PackagerBlockEntity sourcePackagerBe = helper.getBlockEntity(sourcePackager);
@@ -142,7 +139,6 @@ public class PneumaticPackageGameTests {
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
         if (network == null || network.pipeCount() != 5)
             helper.fail("Expected a 5-pipe run, got " + (network == null ? "null" : network.pipeCount()), pipe1);
-        PneumaticNetworkData.get(level).setAir(network, PneumaticMath.capacity(network.pipeCount()));
         CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PneumaticTerminalBlockEntity beA = helper.getBlockEntity(terminalA);
@@ -178,8 +174,8 @@ public class PneumaticPackageGameTests {
     }
 
     /**
-     * PneumaticTransport.launch rejects non-package payloads without spending AIR, and accepts a
-     * package with a single PneumaticPackageEntity visual that is removed on discard.
+     * PneumaticTransport.launch rejects non-package payloads, launches at the live run speed, and spawns a
+     * single PneumaticPackageEntity visual that is removed on discard. Launching consumes no stored air.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 100)
     public static void transportLaunchRejectsNonPackagesAndSpawnsSinglePackageVisual(GameTestHelper helper) {
@@ -196,6 +192,7 @@ public class PneumaticPackageGameTests {
         helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(dest, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
+        CompressorRigs.onTop(helper, source, 64, false);
 
         ServerLevel level = helper.getLevel();
         BlockPos absSource = helper.absolutePos(source);
@@ -203,61 +200,60 @@ public class PneumaticPackageGameTests {
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
         if (network == null || network.pipeCount() != 3)
             helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()), pipe1);
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        double startingAir = PneumaticMath.capacity(network.pipeCount());
-        data.setAir(network, startingAir);
 
         Optional<PneumaticNetwork.Route> routeOpt = PneumaticNetwork.findRoute(
                 level, absSource, pos -> pos.equals(absDest));
         if (routeOpt.isEmpty() || routeOpt.get().blocks() != 3)
             helper.fail("Expected a 3-block route to the destination terminal");
         PneumaticNetwork.Route route = routeOpt.get();
+        double expectedSpeed = PneumaticMath.carrierSpeed(64, 3);
 
-        Optional<PneumaticTransport.Journey> nonPackage = PneumaticTransport.launch(
-                level, absSource, route, new ItemStack(Items.IRON_INGOT, 2));
-        if (nonPackage.isPresent())
-            helper.fail("PneumaticTransport.launch should reject a non-package payload");
-        if (Math.abs(data.getAir(network) - startingAir) > 1.0e-6)
-            helper.fail("Rejected launch must not consume AIR");
+        helper.runAfterDelay(5, () -> {
+            Optional<PneumaticTransport.Journey> nonPackage = PneumaticTransport.launch(
+                    level, absSource, route, new ItemStack(Items.IRON_INGOT, 2));
+            if (nonPackage.isPresent())
+                helper.fail("PneumaticTransport.launch should reject a non-package payload");
 
-        Optional<PneumaticTransport.Journey> empty = PneumaticTransport.launch(
-                level, absSource, route, ItemStack.EMPTY);
-        if (empty.isPresent())
-            helper.fail("PneumaticTransport.launch should reject an empty payload");
-        if (Math.abs(data.getAir(network) - startingAir) > 1.0e-6)
-            helper.fail("Rejected empty launch must not consume AIR");
+            Optional<PneumaticTransport.Journey> empty = PneumaticTransport.launch(
+                    level, absSource, route, ItemStack.EMPTY);
+            if (empty.isPresent())
+                helper.fail("PneumaticTransport.launch should reject an empty payload");
 
-        ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.DIAMOND, 1)));
-        PackageItem.addAddress(box, "visual");
-        Optional<PneumaticTransport.Journey> launched = PneumaticTransport.launch(level, absSource, route, box);
-        if (launched.isEmpty()) {
-            helper.fail("PneumaticTransport.launch should accept a package payload");
-            return;
-        }
-        PneumaticTransport.Journey journey = launched.get();
-        double expectedAir = PneumaticMath.afterTrip(startingAir, route.blocks());
-        if (Math.abs(data.getAir(network) - expectedAir) > 1.0e-6)
-            helper.fail("Expected AIR " + expectedAir + " after launch, got " + data.getAir(network));
-        if (!PackageItem.isPackage(journey.payload()) || !"visual".equals(PackageItem.getAddress(journey.payload())))
-            helper.fail("Journey payload should be the launched package");
+            if (countPackageEntitiesNear(level, absSource, "visual") != 0)
+                helper.fail("Rejected launches must not spawn a visual");
 
-        int entityId = journey.carrierEntityId();
-        if (entityId < 0) helper.fail("Journey did not spawn a carrier visual");
-        Entity visual = level.getEntity(entityId);
-        if (!(visual instanceof PneumaticPackageEntity packageEntity)) {
-            helper.fail("Journey visual should be a PneumaticPackageEntity");
-        } else if (!"visual".equals(PackageItem.getAddress(packageEntity.getBox()))) {
-            helper.fail("PneumaticPackageEntity visual should carry the launched package");
-        }
-        if (countPackageEntitiesNear(level, absSource, "visual") != 1)
-            helper.fail("Expected exactly one visual package entity for the journey");
+            ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.DIAMOND, 1)));
+            PackageItem.addAddress(box, "visual");
+            Optional<PneumaticTransport.Journey> launched = PneumaticTransport.launch(level, absSource, route, box);
+            if (launched.isEmpty()) {
+                helper.fail("PneumaticTransport.launch should accept a package payload with 64 RPM over 3 blocks");
+                return;
+            }
+            PneumaticTransport.Journey journey = launched.get();
+            if (Math.abs(journey.speedBlocksPerSecond() - expectedSpeed) > 1.0e-6)
+                helper.fail("Journey speed " + journey.speedBlocksPerSecond()
+                        + " should match live run speed " + expectedSpeed);
+            if (!PackageItem.isPackage(journey.payload()) || !"visual".equals(PackageItem.getAddress(journey.payload())))
+                helper.fail("Journey payload should be the launched package");
 
-        journey.discard(level);
-        Entity remaining = level.getEntity(entityId);
-        if (remaining != null && !remaining.isRemoved())
-            helper.fail("Discarding a journey should remove its visual carrier");
+            int entityId = journey.carrierEntityId();
+            if (entityId < 0) helper.fail("Journey did not spawn a carrier visual");
+            Entity visual = level.getEntity(entityId);
+            if (!(visual instanceof PneumaticPackageEntity packageEntity)) {
+                helper.fail("Journey visual should be a PneumaticPackageEntity");
+            } else if (!"visual".equals(PackageItem.getAddress(packageEntity.getBox()))) {
+                helper.fail("PneumaticPackageEntity visual should carry the launched package");
+            }
+            if (countPackageEntitiesNear(level, absSource, "visual") != 1)
+                helper.fail("Expected exactly one visual package entity for the journey");
 
-        helper.succeed();
+            journey.discard(level);
+            Entity remaining = level.getEntity(entityId);
+            if (remaining != null && !remaining.isRemoved())
+                helper.fail("Discarding a journey should remove its visual carrier");
+
+            helper.succeed();
+        });
     }
 
     private static int countChestPackages(ChestBlockEntity chest) {

@@ -28,7 +28,7 @@ import java.util.Map;
 /**
  * Inline pressure gauge: a bulky, opaque brass section of a pressurized pipe run. Like the glass pipe it is
  * straight and joins other tube cells only along its {@code AXIS}, so it carries packages and counts towards
- * the run's capacity. Stressometer-style dials on its exposed side faces show the run's AIR per pipe.
+ * the run's tube length. Its radio-dial faces show the run's supply and resulting package speed.
  */
 public class PneumaticGaugeBlock extends RotatedPillarBlock implements IBE<PneumaticGaugeBlockEntity>, IWrenchable {
     public static final MapCodec<PneumaticGaugeBlock> CODEC = simpleCodec(PneumaticGaugeBlock::new);

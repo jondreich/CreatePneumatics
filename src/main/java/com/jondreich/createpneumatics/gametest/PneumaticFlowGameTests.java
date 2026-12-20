@@ -4,16 +4,12 @@ import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity.Flow;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
-import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -90,7 +86,7 @@ public class PneumaticFlowGameTests {
         });
     }
 
-    /** Without a compressor neither terminal has a flow, so nothing moves even with a full run. */
+    /** Without a compressor neither terminal has a flow or supply, so nothing moves. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
     public static void passiveTerminalsDoNotExchange(GameTestHelper helper) {
         PneumaticTerminalBlockEntity[] terminals = run(helper);
@@ -103,7 +99,7 @@ public class PneumaticFlowGameTests {
         });
     }
 
-    /** Terminal A (pipe east) and B (pipe west) on a full 3-pipe run, each with a chest to the south. */
+    /** Terminal A (pipe east) and B (pipe west) on a 3-pipe run, each with a chest to the south. */
     private static PneumaticTerminalBlockEntity[] run(GameTestHelper helper) {
         helper.setBlock(TERMINAL_A, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
@@ -115,10 +111,6 @@ public class PneumaticFlowGameTests {
         helper.setBlock(CHEST_A, Blocks.CHEST);
         helper.setBlock(CHEST_B, Blocks.CHEST);
 
-        ServerLevel level = helper.getLevel();
-        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(2, 1, 1)));
-        if (network == null) helper.fail("Run was not found");
-        PneumaticNetworkData.get(level).setAir(network, PneumaticMath.capacity(network.pipeCount()));
         return new PneumaticTerminalBlockEntity[] {helper.getBlockEntity(TERMINAL_A), helper.getBlockEntity(TERMINAL_B)};
     }
 

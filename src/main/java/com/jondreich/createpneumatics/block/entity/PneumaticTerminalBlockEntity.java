@@ -4,6 +4,7 @@ import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.menu.PneumaticTerminalMenu;
 import com.jondreich.createpneumatics.pneumatic.CarrierReceiver;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
+import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -39,6 +40,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -69,9 +71,13 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     private final List<PneumaticTransport.Journey> journeys = new ArrayList<>();
     private int transferCounter;
     private int dispatchCounter;
+    private int runMeasureCounter;
     /** Client-side cached summary counts for goggles (inventory/journeys are not synced). */
     private int displayedBufferCount;
     private int displayedJourneyCount;
+    /** Live run summary shown on goggles, synced to clients. */
+    private double displayedSupplyRpm;
+    private int displayedTubeLength;
     private int lastSyncedBufferCount = -1;
     private int lastSyncedJourneyCount = -1;
     /** Block event that swings the door open on clients. */
@@ -204,13 +210,36 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             tryDispatch(serverLevel);
         }
 
+        boolean runChanged = false;
+        if (++runMeasureCounter >= PneumaticConstants.RUN_MEASURE_INTERVAL_TICKS) {
+            runMeasureCounter = 0;
+            runChanged = measureRunStats(serverLevel);
+        }
+
         int buffered = bufferedPackageCount();
         int active = journeys.size();
-        if (buffered != lastSyncedBufferCount || active != lastSyncedJourneyCount) {
+        if (runChanged || buffered != lastSyncedBufferCount || active != lastSyncedJourneyCount) {
             lastSyncedBufferCount = buffered;
             lastSyncedJourneyCount = active;
             sendData();
         }
+    }
+
+    /** Refresh the run supply and tube length shown on goggles; returns true when they changed. */
+    private boolean measureRunStats(ServerLevel serverLevel) {
+        double supply = 0;
+        int length = 0;
+        PneumaticNetwork.Network network = PneumaticNetwork.networkAdjacentTo(serverLevel, worldPosition);
+        if (network != null) {
+            length = network.pipeCount();
+            supply = PneumaticNetwork.supplyRpm(serverLevel, network);
+        }
+        if (Math.abs(supply - displayedSupplyRpm) > 1.0e-3 || length != displayedTubeLength) {
+            displayedSupplyRpm = supply;
+            displayedTubeLength = length;
+            return true;
+        }
+        return false;
     }
 
     /** Terminals placed without neighbour updates (older worlds, structures) settle their pipe attachment here. */
@@ -296,6 +325,12 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         PneumaticCompressorBlockEntity.Flow flow = PneumaticCompressorBlockEntity.flowAt(serverLevel, worldPosition);
         if (!flow.canSend()) return;
 
+        // Live pressure: below the minimum supply per tube block nothing launches.
+        PneumaticNetwork.Network sourceRun = PneumaticNetwork.networkAdjacentTo(serverLevel, worldPosition);
+        if (sourceRun == null) return;
+        double supply = PneumaticNetwork.supplyRpm(serverLevel, sourceRun);
+        if (PneumaticMath.carrierSpeed(supply, sourceRun.pipeCount()) <= 0) return;
+
         Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition,
                 pos -> !pos.equals(worldPosition)
                         && serverLevel.isLoaded(pos)
@@ -336,6 +371,8 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         if (clientPacket) {
             displayedBufferCount = tag.getInt("BufferedPackages");
             displayedJourneyCount = tag.getInt("ActiveJourneys");
+            displayedSupplyRpm = tag.getDouble("RunSupply");
+            displayedTubeLength = Math.max(0, tag.getInt("RunLength"));
             return;
         }
         if (tag.contains("Inventory")) inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
@@ -349,6 +386,8 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         if (clientPacket) {
             tag.putInt("BufferedPackages", bufferedPackageCount());
             tag.putInt("ActiveJourneys", journeys.size());
+            tag.putDouble("RunSupply", displayedSupplyRpm);
+            tag.putInt("RunLength", displayedTubeLength);
             return;
         }
         tag.put("Inventory", inventory.serializeNBT(registries));
@@ -404,6 +443,16 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             tooltip.add(Component.literal("     Flow: " + describeFlow(PneumaticCompressorBlockEntity.flowAt(level, worldPosition)))
                     .withStyle(ChatFormatting.GRAY));
         }
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Supply: %.1f RPM", displayedSupplyRpm))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("     Tube length: " + displayedTubeLength + " blocks")
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Air per block: %.1f",
+                PneumaticMath.airPerBlock(displayedSupplyRpm, displayedTubeLength)))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Speed: %.1f blocks/s",
+                PneumaticMath.carrierSpeed(displayedSupplyRpm, displayedTubeLength)))
+                .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("     Buffered packages: " + buffered).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("     In transit: " + active).withStyle(ChatFormatting.GRAY));
         return true;

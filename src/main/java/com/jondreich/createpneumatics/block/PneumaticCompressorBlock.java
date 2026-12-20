@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
  * cylinder points up or down, {@code shaft_x} picks whether the shaft runs along X or Z.
  *
  * <p>Turning at positive RPM it pushes: its terminal sends packages. At negative RPM it sucks: its terminal
- * receives them. Either way it fills the run of the terminal's pipe with AIR.
+ * receives them. Either way its absolute RPM, capped at 256, adds to the supply of the terminal's pipe run.
  */
 public class PneumaticCompressorBlock extends DirectionalKineticBlock implements IBE<PneumaticCompressorBlockEntity> {
     /** The cylinder is coupled onto a terminal, so the model draws the neck and flange into it. */
