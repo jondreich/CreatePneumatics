@@ -66,10 +66,12 @@ public final class PneumaticPonderScenes {
                 .setValue(PressurizedFluidPipeBlock.POSITIVE, positive);
     }
 
-    private static BlockState compressor(Direction facing, boolean clamped) {
+    /** A compressor coupled onto the terminal its cylinder points at; {@code shaftX} only matters when vertical. */
+    private static BlockState compressor(Direction facing, boolean shaftX) {
         return ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing)
-                .setValue(PneumaticCompressorBlock.CLAMPED, clamped);
+                .setValue(PneumaticCompressorBlock.FACING, facing)
+                .setValue(PneumaticCompressorBlock.SHAFT_X, shaftX)
+                .setValue(PneumaticCompressorBlock.CONNECTED, true);
     }
 
     /** An upright terminal with its pipe on {@code facing} and its door toward the Ponder camera (north). */
@@ -139,6 +141,25 @@ public final class PneumaticPonderScenes {
                 be -> be.triggerEvent(PneumaticTerminalBlockEntity.DOOR_EVENT, 0));
     }
 
+    /** Animates a package box along the tube from block x {@code fromX} to {@code toX} at height y, row z. */
+    private static void sendPackage(CreateSceneBuilder scene, String address, double fromX, double toX, int y, int z) {
+        ItemStack box = PackageStyles.getDefaultBox();
+        PackageItem.addAddress(box, address);
+        ElementLink<EntityElement> pkg = scene.world().createEntity(level -> {
+            PneumaticPackageEntity entity = new PneumaticPackageEntity(ModEntities.PNEUMATIC_PACKAGE.get(), level);
+            entity.setBox(box);
+            entity.setPos(fromX, y + 0.5, z + 0.5);
+            entity.setNoGravity(true);
+            return entity;
+        });
+        for (int i = 1; i <= 24; i++) {
+            final double x = fromX + i * ((toX - fromX) / 24.0);
+            scene.world().modifyEntity(pkg, entity -> entity.setPos(x, y + 0.5, z + 0.5));
+            scene.idle(2);
+        }
+        scene.world().modifyEntity(pkg, Entity::discard);
+    }
+
     /** Sets the AIR per pipe a gauge shows; its needle then eases there. */
     private static void setGauge(CreateSceneBuilder scene, BlockPos pos, double airPerPipe) {
         scene.world().modifyBlockEntity(pos, PneumaticGaugeBlockEntity.class,
@@ -152,17 +173,31 @@ public final class PneumaticPonderScenes {
         scene.title("pneumatic_compressor", "Compressing Air with Pneumatic Compressors");
         basePlate(scene, 7);
 
-        BlockPos compPos = util.grid().at(2, 1, 2);
+        BlockPos sourcePos = util.grid().at(1, 1, 3);
+        BlockPos destPos = util.grid().at(6, 1, 3);
+        BlockPos compPos = util.grid().at(1, 2, 3);
         BlockPos gaugePos = util.grid().at(4, 1, 3);
-        Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
+        Selection kinetic = util.select().fromTo(0, 2, 3, 1, 2, 3);
 
-        // The compressor sits behind the pipe run, facing it, with the motor driving its side shaft.
-        placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
-        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, false));
-        placeRunWithGauge(scene, util);
+        // Two terminals on a run with a gauge; the compressor stands on the left terminal, cylinder down,
+        // with the motor driving its shaft from the west.
+        placeBox(scene, util, 1, 1, 3, terminal(Direction.EAST));
+        for (int x = 2; x <= 5; x++) {
+            placeBox(scene, util, x, 1, 3, x == 4 ? gauge(Direction.Axis.X)
+                    : pipe(Direction.Axis.X, x == 3, x == 2));
+        }
+        placeBox(scene, util, 6, 1, 3, terminal(Direction.WEST));
+        placeBox(scene, util, 1, 2, 3, compressor(Direction.DOWN, true));
+        placeBox(scene, util, 0, 2, 3, motor(Direction.EAST));
         scene.world().setKineticSpeed(kinetic, 0);
 
-        show(scene, util, 2, 1, 2);
+        show(scene, util, 1, 1, 3);
+        scene.idle(5);
+        showRun(scene, util, 2, 1, 3, 5, Direction.WEST);
+        scene.idle(5);
+        show(scene, util, 6, 1, 3);
+        scene.idle(10);
+        show(scene, util, 1, 2, 3);
         scene.idle(10);
 
         scene.overlay().showText(80)
@@ -172,7 +207,14 @@ public final class PneumaticPonderScenes {
                 .text("The Pneumatic Compressor turns rotational force into air pressure");
         scene.idle(85);
 
-        show(scene, util, 1, 1, 2, Direction.EAST);
+        scene.overlay().showText(90)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().blockSurface(compPos, Direction.DOWN))
+                .text("It couples onto a Pneumatic Terminal: on top, below, or any side but the door and the pipe");
+        scene.idle(95);
+
+        show(scene, util, 0, 2, 3, Direction.EAST);
         scene.idle(10);
         scene.world().setKineticSpeed(kinetic, 64);
         scene.effects().indicateSuccess(compPos);
@@ -184,20 +226,6 @@ public final class PneumaticPonderScenes {
                 .pointAt(util.vector().blockSurface(compPos, Direction.WEST))
                 .text("It takes rotational force from a shaft through either side");
         scene.idle(85);
-
-        for (int x = 1; x <= 5; x++) {
-            show(scene, util, x, 1, 3, Direction.NORTH);
-            scene.idle(4);
-        }
-        scene.world().modifyBlock(compPos, state -> state.setValue(PneumaticCompressorBlock.CLAMPED, true), false);
-        scene.idle(15);
-
-        scene.overlay().showText(85)
-                .attachKeyFrame()
-                .placeNearTarget()
-                .pointAt(util.vector().topOf(2, 1, 3))
-                .text("It clamps onto a Pressurized Fluid Pipe running across its front, parallel to the shaft");
-        scene.idle(90);
 
         scene.effects().emitParticles(util.vector().topOf(compPos).add(0, 0.5, 0),
                 scene.effects().simpleParticleEmitter(ParticleTypes.CLOUD, new net.minecraft.world.phys.Vec3(0, 0.05, 0)),
@@ -218,17 +246,40 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("Pressure fills the whole run; a Pneumatic Gauge shows how much is stored");
+                .text("Pressure fills the terminal's pipe run; a Pneumatic Gauge shows how much is stored");
         scene.idle(90);
 
-        scene.world().setKineticSpeed(kinetic, 128);
+        scene.overlay().showText(110)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(3, 1, 3))
+                .text("Turning forwards (positive RPM) it pushes: its terminal sends packages and receives none");
+        openDoor(scene, sourcePos);
+        sendPackage(scene, "Depot", 2.25, 6.25, 1, 3);
+        openDoor(scene, destPos);
+        scene.idle(65);
+
+        scene.world().setKineticSpeed(kinetic, -64);
+        scene.effects().indicateSuccess(compPos);
+        scene.idle(10);
+        scene.overlay().showText(110)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(3, 1, 3))
+                .text("Reversed (negative RPM) it sucks: its terminal receives packages and sends none");
+        openDoor(scene, destPos);
+        sendPackage(scene, "Home", 5.75, 1.75, 1, 3);
+        openDoor(scene, sourcePos);
+        scene.idle(65);
+
+        scene.world().setKineticSpeed(kinetic, -128);
         setGauge(scene, gaugePos, 10);
         scene.idle(10);
         scene.overlay().showText(80)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(compPos))
-                .text("Higher RPM compresses air faster, up to 128 RPM");
+                .text("Higher RPM compresses air faster, up to 128 RPM in either direction");
         scene.idle(85);
 
         scene.markAsFinished();
@@ -239,12 +290,13 @@ public final class PneumaticPonderScenes {
         scene.title("pneumatic_gauge", "Reading Pressure with Pneumatic Gauges");
         basePlate(scene, 7);
 
-        BlockPos compPos = util.grid().at(2, 1, 2);
+        BlockPos compPos = util.grid().at(0, 2, 3);
         BlockPos gaugePos = util.grid().at(4, 1, 3);
-        Selection kinetic = util.select().fromTo(1, 1, 2, 2, 1, 2);
+        Selection kinetic = util.select().fromTo(0, 2, 3, 0, 2, 4);
 
-        placeBox(scene, util, 1, 1, 2, motor(Direction.EAST));
-        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
+        placeBox(scene, util, 0, 1, 3, terminal(Direction.EAST));
+        placeBox(scene, util, 0, 2, 3, compressor(Direction.DOWN, false));
+        placeBox(scene, util, 0, 2, 4, motor(Direction.NORTH));
         placeRunWithGauge(scene, util);
         scene.world().setKineticSpeed(kinetic, 0);
 
@@ -268,8 +320,10 @@ public final class PneumaticPonderScenes {
                 .text("Like pipes, it only connects along its axis");
         scene.idle(85);
 
-        show(scene, util, 1, 1, 2);
-        show(scene, util, 2, 1, 2);
+        show(scene, util, 0, 1, 3);
+        scene.idle(5);
+        show(scene, util, 0, 2, 3);
+        show(scene, util, 0, 2, 4);
         scene.idle(10);
         scene.overlay().showText(85)
                 .attachKeyFrame()
@@ -313,8 +367,8 @@ public final class PneumaticPonderScenes {
         for (int x = 2; x <= 5; x++) {
             placeBox(scene, util, x, 1, 3, pipe(Direction.Axis.X, x > 2, x < 5));
         }
-        placeBox(scene, util, 2, 1, 2, compressor(Direction.SOUTH, true));
         placeBox(scene, util, 6, 1, 3, terminal(Direction.WEST));
+        placeBox(scene, util, 6, 2, 3, compressor(Direction.DOWN, false));
 
         showRun(scene, util, 2, 1, 3, 5, Direction.WEST);
         scene.idle(10);
@@ -351,15 +405,16 @@ public final class PneumaticPonderScenes {
         scene.world().modifyBlock(turnPos, state -> pipe(Direction.Axis.X, true, true), false);
         scene.idle(10);
 
-        show(scene, util, 2, 1, 2);
         show(scene, util, 6, 1, 3);
+        scene.idle(5);
+        show(scene, util, 6, 2, 3);
         scene.idle(10);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(4, 1, 3))
-                .text("Terminals attach to any pipe block; compressors clamp a pipe running across their front");
+                .text("Terminals attach to any pipe block; compressors couple onto terminals, never onto pipes");
         scene.idle(90);
 
         scene.overlay().showText(85)
@@ -381,6 +436,8 @@ public final class PneumaticPonderScenes {
         BlockPos destPos = util.grid().at(7, 1, 4);
         BlockPos packagerPos = util.grid().at(0, 1, 4);
         BlockPos chestPos = util.grid().at(8, 1, 4);
+        BlockPos compPos = util.grid().at(1, 2, 4);
+        Selection kinetic = util.select().fromTo(1, 2, 4, 1, 2, 5);
 
         // The Packager sits beside the source terminal with its hatch pointing at it; both
         // doors face the camera, so nothing stands in front of them.
@@ -391,6 +448,9 @@ public final class PneumaticPonderScenes {
         for (int x = 2; x <= 6; x++) {
             placeBox(scene, util, x, 1, 4, pipe(Direction.Axis.X, x > 2, x < 6));
         }
+        placeBox(scene, util, 1, 2, 4, compressor(Direction.DOWN, false));
+        placeBox(scene, util, 1, 2, 5, motor(Direction.NORTH));
+        scene.world().setKineticSpeed(kinetic, 64);
 
         show(scene, util, 1, 1, 4);
         scene.idle(5);
@@ -431,6 +491,16 @@ public final class PneumaticPonderScenes {
                 .text("Packages travel through the tubes to the nearest terminal whose address matches");
         scene.idle(95);
 
+        show(scene, util, 1, 2, 4);
+        show(scene, util, 1, 2, 5);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().topOf(compPos))
+                .text("Travel is one-way: a pushing compressor lets its terminal send, a sucking one makes it receive");
+        scene.idle(105);
+
         scene.overlay().showControls(util.vector().topOf(destPos), Pointing.DOWN, 45)
                 .rightClick()
                 .withItem(AllItems.PACKAGE_FILTER.asStack());
@@ -442,28 +512,13 @@ public final class PneumaticPonderScenes {
                 .text("Terminals accept any address by default; use a Package Filter to restrict them");
         scene.idle(90);
 
-        ItemStack box = PackageStyles.getDefaultBox();
-        PackageItem.addAddress(box, "Depot");
-        ElementLink<EntityElement> pkg = scene.world().createEntity(level -> {
-            PneumaticPackageEntity entity = new PneumaticPackageEntity(ModEntities.PNEUMATIC_PACKAGE.get(), level);
-            entity.setBox(box);
-            entity.setPos(2.25, 1.5, 4.5);
-            entity.setNoGravity(true);
-            return entity;
-        });
-
         openDoor(scene, sourcePos);
         scene.overlay().showText(95)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().centerOf(4, 1, 4))
                 .text("Packages move at a speed set by the run's air pressure");
-        for (int i = 1; i <= 24; i++) {
-            final double x = 2.25 + i * (4.5 / 24.0);
-            scene.world().modifyEntity(pkg, entity -> entity.setPos(x, 1.5, 4.5));
-            scene.idle(2);
-        }
-        scene.world().modifyEntity(pkg, Entity::discard);
+        sendPackage(scene, "Depot", 2.25, 6.75, 1, 4);
         openDoor(scene, destPos);
         scene.idle(10);
 

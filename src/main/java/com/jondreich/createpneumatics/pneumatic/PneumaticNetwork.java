@@ -22,8 +22,8 @@ import java.util.function.Predicate;
  * Connected component of pressurized tubes ("a run") plus route finding for carriers.
  *
  * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}) and the
- * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals and compressors
- * clamp onto an adjacent glass pipe; they are not part of the graph themselves.
+ * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals attach to an
+ * adjacent glass pipe and compressors couple onto terminals; neither is part of the graph itself.
  */
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
@@ -107,7 +107,7 @@ public final class PneumaticNetwork {
         return new Network(pipes.get(0).immutable(), List.copyOf(pipes));
     }
 
-    /** Pipe blocks adjacent to a device position (machines clamp onto any side of a pipe). */
+    /** Pipe blocks adjacent to a device position (terminals attach to any side of a pipe). */
     public static List<BlockPos> pipesAdjacentTo(ServerLevel level, BlockPos devicePos) {
         List<BlockPos> result = new ArrayList<>();
         for (Direction direction : Direction.values()) {
@@ -148,7 +148,7 @@ public final class PneumaticNetwork {
             BlockPos pos = queue.poll();
             explored++;
 
-            // Check machines adjacent to this pipe cell (clamped onto any side).
+            // Check machines adjacent to this pipe cell (attached to any side).
             BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
                 BlockPos neighbor = pos.relative(direction);

@@ -1,9 +1,8 @@
 package com.jondreich.createpneumatics.block;
 
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
-import com.simibubi.create.content.kinetics.base.HorizontalKineticBlock;
+import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,41 +13,55 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /**
- * Kinetic compressor built like a small brass steam engine. A crankshaft runs straight through it between its
- * two side faces, and its cylinder points at the {@code facing} side, where it clamps around a brass pipe that
- * runs across that face, parallel to the crankshaft. It gulps air from any adjacent air block and pushes
- * pressure into the clamped pipe's run.
+ * Kinetic compressor built like a small brass steam engine. Its cylinder points at the {@code facing} side,
+ * where it couples onto a Pneumatic Terminal (on any terminal face but the door and the pipe). A crankshaft
+ * runs straight through it; the shaft is always horizontal and perpendicular to the cylinder. When the
+ * cylinder points up or down, {@code shaft_x} picks whether the shaft runs along X or Z.
+ *
+ * <p>Turning at positive RPM it pushes: its terminal sends packages. At negative RPM it sucks: its terminal
+ * receives them. Either way it fills the run of the terminal's pipe with AIR.
  */
-public class PneumaticCompressorBlock extends HorizontalKineticBlock implements IBE<PneumaticCompressorBlockEntity> {
-    /** A pipe runs across the front, so the model draws the clamp around it. */
-    public static final BooleanProperty CLAMPED = BooleanProperty.create("clamped");
+public class PneumaticCompressorBlock extends DirectionalKineticBlock implements IBE<PneumaticCompressorBlockEntity> {
+    /** The cylinder is coupled onto a terminal, so the model draws the neck and flange into it. */
+    public static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
+    /** For a vertical cylinder: shaft along X (true) or Z (false). Ignored when the cylinder is horizontal. */
+    public static final BooleanProperty SHAFT_X = BooleanProperty.create("shaft_x");
 
     public PneumaticCompressorBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CLAMPED, false));
+        registerDefaultState(defaultBlockState()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(CONNECTED, false)
+                .setValue(SHAFT_X, true));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(CLAMPED);
+        builder.add(CONNECTED, SHAFT_X);
     }
 
     /** The crankshaft axis: horizontal and perpendicular to the cylinder, so the shaft enters from the sides. */
-    public static Axis shaftAxis(Direction facing) {
+    public static Axis shaftAxis(Direction facing, boolean shaftX) {
+        if (facing.getAxis().isVertical()) return shaftX ? Axis.X : Axis.Z;
         return facing.getClockWise().getAxis();
+    }
+
+    public static Axis shaftAxis(BlockState state) {
+        return shaftAxis(state.getValue(FACING), state.getValue(SHAFT_X));
     }
 
     @Override
     public Axis getRotationAxis(BlockState state) {
-        return shaftAxis(state.getValue(HORIZONTAL_FACING));
+        return shaftAxis(state);
     }
 
     @Override
@@ -56,53 +69,99 @@ public class PneumaticCompressorBlock extends HorizontalKineticBlock implements 
         return face.getAxis() == getRotationAxis(state);
     }
 
-    /** Whether {@code pipe} is a brass pipe that runs across a compressor's front facing {@code facing}. */
-    public static boolean canClamp(Direction facing, BlockState pipe) {
-        return PneumaticNetwork.isPipe(pipe) && pipe.getValue(RotatedPillarBlock.AXIS) == shaftAxis(facing);
+    /**
+     * Whether a compressor whose cylinder points along {@code facing} can couple onto {@code terminal}: it must
+     * be a terminal and the touched face must be neither its door nor its pipe side.
+     */
+    public static boolean canConnect(Direction facing, BlockState terminal) {
+        if (!(terminal.getBlock() instanceof PneumaticTerminalBlock)) return false;
+        Direction side = facing.getOpposite();
+        return side != terminal.getValue(PneumaticTerminalBlock.FRONT)
+                && side != terminal.getValue(PneumaticTerminalBlock.FACING);
     }
 
-    public static boolean isClampedAt(BlockGetter level, BlockPos pos, BlockState state) {
-        Direction facing = state.getValue(HORIZONTAL_FACING);
-        return canClamp(facing, level.getBlockState(pos.relative(facing)));
+    public static boolean isConnectedAt(BlockGetter level, BlockPos pos, BlockState state) {
+        Direction facing = state.getValue(FACING);
+        return canConnect(facing, level.getBlockState(pos.relative(facing)));
     }
 
     /**
-     * Faces a neighbouring pipe that runs across one of the compressor's horizontal sides, preferring the one
-     * that was clicked. Otherwise the shaft lines up with a neighbouring shaft if there is one, and failing that
-     * the cylinder points away from the player.
+     * Faces a neighbouring terminal it can couple onto, preferring the one that was clicked. Otherwise the shaft
+     * lines up with a neighbouring shaft if there is one, and failing that the cylinder points away from the player.
      */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
+        Direction horizontal = context.getHorizontalDirection();
+        boolean shaftX = horizontal.getClockWise().getAxis() == Axis.X;
 
         Direction facing = null;
         Direction clicked = context.getClickedFace().getOpposite();
-        if (clicked.getAxis().isHorizontal() && canClamp(clicked, level.getBlockState(pos.relative(clicked)))) {
+        if (canConnect(clicked, level.getBlockState(pos.relative(clicked)))) {
             facing = clicked;
         } else {
-            for (Direction direction : Direction.Plane.HORIZONTAL) {
-                if (canClamp(direction, level.getBlockState(pos.relative(direction)))) {
+            for (Direction direction : Direction.values()) {
+                if (canConnect(direction, level.getBlockState(pos.relative(direction)))) {
                     facing = direction;
                     break;
                 }
             }
         }
         if (facing == null) {
-            Direction shaftSide = getPreferredHorizontalFacing(context);
-            facing = shaftSide != null ? shaftSide.getClockWise() : context.getHorizontalDirection();
+            Direction shaftSide = getPreferredFacing(context);
+            if (shaftSide != null && shaftSide.getAxis().isHorizontal()) {
+                facing = shaftSide.getClockWise();
+            } else {
+                facing = horizontal;
+            }
+        } else if (facing.getAxis().isVertical()) {
+            // Line a vertical compressor's shaft up with a neighbouring shaft, if any.
+            Direction shaftSide = getPreferredFacing(context);
+            if (shaftSide != null && shaftSide.getAxis().isHorizontal()) shaftX = shaftSide.getAxis() == Axis.X;
         }
 
-        BlockState state = defaultBlockState().setValue(HORIZONTAL_FACING, facing);
-        return state.setValue(CLAMPED, isClampedAt(level, pos, state));
+        BlockState state = defaultBlockState().setValue(FACING, facing).setValue(SHAFT_X, shaftX);
+        return state.setValue(CONNECTED, isConnectedAt(level, pos, state));
+    }
+
+    /**
+     * Wrenching a vertical compressor on its top or bottom swaps the shaft between X and Z. Wrenching any other
+     * face turns the cylinder a quarter turn around that face, keeping the shaft where it was when possible.
+     */
+    @Override
+    public BlockState getRotatedBlockState(BlockState state, Direction targetedFace) {
+        Direction facing = state.getValue(FACING);
+        if (facing.getAxis().isVertical() && targetedFace.getAxis().isVertical()) {
+            return state.setValue(SHAFT_X, !state.getValue(SHAFT_X));
+        }
+        if (facing.getAxis() == targetedFace.getAxis()) return state;
+        Axis shaft = shaftAxis(state);
+        Direction turned = facing.getClockWise(targetedFace.getAxis());
+        return state.setValue(FACING, turned).setValue(SHAFT_X, shaft == Axis.X);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         state = super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-        Direction facing = state.getValue(HORIZONTAL_FACING);
-        return direction == facing ? state.setValue(CLAMPED, canClamp(facing, neighborState)) : state;
+        Direction facing = state.getValue(FACING);
+        return direction == facing ? state.setValue(CONNECTED, canConnect(facing, neighborState)) : state;
+    }
+
+    @Override
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        BlockState rotated = super.rotate(state, rotation);
+        if (state.getValue(FACING).getAxis().isVertical()
+                && (rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90)) {
+            rotated = rotated.setValue(SHAFT_X, !state.getValue(SHAFT_X));
+        }
+        return rotated;
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
     }
 
     @Override

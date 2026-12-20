@@ -1,0 +1,458 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "engine": "create_pneumatics:block/brass_engine",
+    "brass": "create:block/brass_block",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        3,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            6.5,
+            7.5,
+            8
+          ],
+          "texture": "#engine"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            6.5,
+            7.5,
+            8
+          ],
+          "texture": "#engine"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            6.5,
+            7.5,
+            8
+          ],
+          "texture": "#engine"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            6.5,
+            7.5,
+            8
+          ],
+          "texture": "#engine"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            8.5,
+            7.5,
+            15.5
+          ],
+          "texture": "#engine",
+          "rotation": 90
+        },
+        "down": {
+          "uv": [
+            0.5,
+            8.5,
+            7.5,
+            15.5
+          ],
+          "texture": "#engine",
+          "rotation": 270
+        }
+      },
+      "name": "base"
+    },
+    {
+      "from": [
+        3,
+        3,
+        3
+      ],
+      "to": [
+        13,
+        15,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            0.5,
+            6.5,
+            6.5
+          ],
+          "texture": "#engine"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            0.5,
+            6.5,
+            6.5
+          ],
+          "texture": "#engine"
+        },
+        "west": {
+          "uv": [
+            1.5,
+            0.5,
+            6.5,
+            6.5
+          ],
+          "texture": "#engine"
+        },
+        "east": {
+          "uv": [
+            1.5,
+            0.5,
+            6.5,
+            6.5
+          ],
+          "texture": "#engine"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "cylinder"
+    },
+    {
+      "from": [
+        5,
+        15,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.5,
+            1.5,
+            13.5,
+            2
+          ],
+          "texture": "#engine"
+        },
+        "south": {
+          "uv": [
+            10.5,
+            1.5,
+            13.5,
+            2
+          ],
+          "texture": "#engine"
+        },
+        "west": {
+          "uv": [
+            10.5,
+            1.5,
+            13.5,
+            2
+          ],
+          "texture": "#engine"
+        },
+        "east": {
+          "uv": [
+            10.5,
+            1.5,
+            13.5,
+            2
+          ],
+          "texture": "#engine"
+        },
+        "up": {
+          "uv": [
+            10.5,
+            2.5,
+            13.5,
+            5.5
+          ],
+          "texture": "#engine"
+        }
+      },
+      "name": "cylinder_cap"
+    },
+    {
+      "from": [
+        13,
+        5,
+        4
+      ],
+      "to": [
+        15,
+        13,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 90
+        },
+        "south": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 270
+        },
+        "east": {
+          "uv": [
+            10,
+            1.5,
+            14,
+            5.5
+          ],
+          "texture": "#engine"
+        },
+        "up": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 270
+        },
+        "down": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 270
+        }
+      },
+      "name": "bearing"
+    },
+    {
+      "from": [
+        1,
+        5,
+        4
+      ],
+      "to": [
+        3,
+        13,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 270
+        },
+        "south": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 90
+        },
+        "west": {
+          "uv": [
+            10,
+            1.5,
+            14,
+            5.5
+          ],
+          "texture": "#engine"
+        },
+        "up": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 90
+        },
+        "down": {
+          "uv": [
+            10,
+            1,
+            14,
+            2
+          ],
+          "texture": "#engine",
+          "rotation": 90
+        }
+      },
+      "name": "bearing"
+    },
+    {
+      "from": [
+        4.5,
+        4.5,
+        -2
+      ],
+      "to": [
+        11.5,
+        11.5,
+        3
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            4.5,
+            5,
+            11.5
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            11,
+            4.5,
+            16,
+            11.5
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            0,
+            11.5,
+            5
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            11,
+            11.5,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            4.5,
+            11.5,
+            11.5
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "neck"
+    },
+    {
+      "from": [
+        3,
+        3,
+        0
+      ],
+      "to": [
+        13,
+        13,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            3,
+            1.5,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            14.5,
+            3,
+            16,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            3,
+            0,
+            13,
+            1.5
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            3,
+            14.5,
+            13,
+            16
+          ],
+          "texture": "#brass"
+        }
+      },
+      "name": "flange"
+    }
+  ]
+}

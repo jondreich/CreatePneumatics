@@ -1,7 +1,6 @@
 package com.jondreich.createpneumatics.gametest;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
-import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
@@ -128,6 +127,9 @@ public class PneumaticEdgeCaseGameTests {
         if (network == null || network.pipeCount() != 3)
             helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()));
 
+        // A pushing compressor lets the source send; its intake is sealed so it adds no AIR of its own.
+        CompressorRigs.onTop(helper, sourceTerminal, 64, true);
+
         PneumaticNetworkData data = PneumaticNetworkData.get(level);
         double startingAir = PneumaticMath.capacity(network.pipeCount());
         data.setAir(network, startingAir);
@@ -152,26 +154,18 @@ public class PneumaticEdgeCaseGameTests {
         });
     }
 
-    /** Terminals and compressors clamp onto an adjacent straight brass pipe regardless of the pipe's axis. */
+    /** Terminals attach to an adjacent straight brass pipe regardless of the pipe's axis. */
     @GameTest(template = "empty_7x3x3")
     public static void machinesAttachToAdjacentPipes(GameTestHelper helper) {
         BlockPos terminalPipe = new BlockPos(0, 0, 0);
         BlockPos terminal = new BlockPos(1, 0, 0);
 
-        BlockPos compressorPipe = new BlockPos(6, 0, 0);
-        BlockPos compressor = new BlockPos(6, 0, 1);
-
         helper.setBlock(terminalPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
-        helper.setBlock(compressorPipe, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState());
-
         helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
-        helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.WEST));
 
         ServerLevel level = helper.getLevel();
         assertTouchesPipe(helper, level, terminal, terminalPipe, "terminal");
-        assertTouchesPipe(helper, level, compressor, compressorPipe, "compressor");
         helper.succeed();
     }
 

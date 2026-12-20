@@ -38,7 +38,8 @@ import java.util.Optional;
 /**
  * Player-facing endpoint of a pressurized run. Holds Create packages in a small buffer, pulls
  * packages from adjacent inventories/packagers, dispatches them to matching terminal addresses,
- * and accepts incoming packages from the tubes.
+ * and accepts incoming packages from the tubes. Travel is one-way, set by the compressors coupled
+ * onto terminals: see {@link PneumaticCompressorBlockEntity.Flow}.
  */
 public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         implements CarrierReceiver, IHaveGoggleInformation {
@@ -292,11 +293,17 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         final ItemStack stack = inventory.getStackInSlot(slot);
         if (stack.isEmpty() || !PackageItem.isPackage(stack)) return;
 
+        // Travel is one-way: compressors pushing here or sucking at the far end set which way packages go.
+        PneumaticCompressorBlockEntity.Flow flow = PneumaticCompressorBlockEntity.flowAt(serverLevel, worldPosition);
+        if (!flow.canSend()) return;
+
         Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition,
                 pos -> !pos.equals(worldPosition)
                         && serverLevel.isLoaded(pos)
                         && serverLevel.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity destination
-                        && destination.matchesAddress(stack));
+                        && destination.matchesAddress(stack)
+                        && PneumaticCompressorBlockEntity.Flow.allows(flow,
+                                PneumaticCompressorBlockEntity.flowAt(serverLevel, pos)));
         if (route.isEmpty()) return;
 
         Optional<PneumaticTransport.Journey> launched =
@@ -375,6 +382,13 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     }
 
 
+    private static String describeFlow(PneumaticCompressorBlockEntity.Flow flow) {
+        if (flow.pushes() && flow.sucks()) return "Two-way";
+        if (flow.pushes()) return "Sending (pushed)";
+        if (flow.sucks()) return "Receiving (suction)";
+        return "Passive";
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         boolean client = level != null && level.isClientSide;
@@ -382,6 +396,10 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         int active = client ? displayedJourneyCount : journeys.size();
         tooltip.add(Component.literal("Pneumatic Terminal").withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.literal("  Address filter: " + addressFilter).withStyle(ChatFormatting.GRAY));
+        if (level != null) {
+            tooltip.add(Component.literal("  Flow: " + describeFlow(PneumaticCompressorBlockEntity.flowAt(level, worldPosition)))
+                    .withStyle(ChatFormatting.GRAY));
+        }
         tooltip.add(Component.literal("  Buffered packages: " + buffered).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("  In transit: " + active).withStyle(ChatFormatting.GRAY));
         return true;
