@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics.block.entity;
 
+import com.jondreich.createpneumatics.block.PneumaticStationBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity.Flow;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
@@ -49,8 +50,17 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         }
     }
 
-    /** A terminal on the run: where it attaches along the run's axis and the flow its compressors set. */
-    public record Endpoint(int coordinate, Flow flow) {}
+    /**
+     * A place on the run packages can come from or go to: where it sits along the run's axis, the flow its
+     * compressors set, and whether it sends, receives or both. Terminals do both; a station in the run only
+     * receives, and a station whose door opens onto the run only sends.
+     */
+    public record Endpoint(int coordinate, Flow flow, boolean sends, boolean receives) {
+        /** A terminal, which can both send and receive. */
+        public Endpoint(int coordinate, Flow flow) {
+            this(coordinate, flow, true, true);
+        }
+    }
 
     private int tickCounter;
     /** Summed compressor RPM supplying the run, synced to clients. */
@@ -93,6 +103,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         boolean back = false;
         for (Endpoint source : endpoints) {
             for (Endpoint destination : endpoints) {
+                if (!source.sends() || !destination.receives()) continue;
                 if (!Flow.allows(source.flow(), destination.flow())) continue;
                 if (source.coordinate() < gaugeCoordinate && destination.coordinate() > gaugeCoordinate)
                     forward = true;
@@ -105,12 +116,29 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         return back ? Travel.BACK : Travel.NONE;
     }
 
-    /** The terminals attached to a run's glass pipes (each through its pipe side), with where each attaches along {@code axis}. */
+    /**
+     * The endpoints of a run, with where each sits along {@code axis}: the terminals attached to its glass pipes
+     * (each through its pipe side), the stations in it, and the stations whose doors open onto its pipes.
+     */
     public static List<Endpoint> endpointsOf(ServerLevel level, PneumaticNetwork.Network network,
                                              Direction.Axis axis) {
         List<Endpoint> endpoints = new ArrayList<>();
+        for (BlockPos cell : network.pipes()) {
+            if (PneumaticNetwork.isStation(level.getBlockState(cell)))
+                endpoints.add(new Endpoint(axis.choose(cell.getX(), cell.getY(), cell.getZ()), Flow.PASSIVE, false, true));
+        }
         for (BlockPos pipe : network.pipes()) {
             if (!PneumaticNetwork.isPipe(level, pipe)) continue;
+            Direction.Axis pipeAxis = level.getBlockState(pipe).getValue(RotatedPillarBlock.AXIS);
+            for (Direction side : Direction.values()) {
+                if (side.getAxis() != pipeAxis) continue;
+                BlockPos neighbour = pipe.relative(side);
+                if (!level.isLoaded(neighbour)) continue;
+                BlockState station = level.getBlockState(neighbour);
+                if (!PneumaticNetwork.isStation(station)) continue;
+                if (station.getValue(PneumaticStationBlock.DOOR) != side.getOpposite()) continue;
+                endpoints.add(new Endpoint(axis.choose(pipe.getX(), pipe.getY(), pipe.getZ()), Flow.PASSIVE, true, false));
+            }
             for (Direction side : Direction.values()) {
                 BlockPos neighbour = pipe.relative(side);
                 if (!level.isLoaded(neighbour)) continue;

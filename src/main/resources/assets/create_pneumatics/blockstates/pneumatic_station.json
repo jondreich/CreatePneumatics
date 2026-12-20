@@ -1,0 +1,207 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/body"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/body",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/body",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "door": "south",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway"
+      }
+    },
+    {
+      "when": {
+        "door": "west",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door": "north",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door": "east",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door": "up",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "door": "down",
+        "door_pipe": "false"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/doorway",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "door": "south"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "door": "west"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door": "north"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door": "east"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door": "up"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter"
+      }
+    },
+    {
+      "when": {
+        "door": "down"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/filter",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "door": "up",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar"
+      }
+    },
+    {
+      "when": {
+        "door": "down",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "door": "north",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "door": "south",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "door": "east",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door": "west",
+        "door_pipe": "true"
+      },
+      "apply": {
+        "model": "create_pneumatics:block/pneumatic_station/door_collar",
+        "x": 90,
+        "y": 270
+      }
+    }
+  ]
+}

@@ -22,6 +22,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> PNEUMATIC_GAUGE =
             ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_GAUGE);
 
+    public static final DeferredItem<BlockItem> PNEUMATIC_STATION =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PNEUMATIC_STATION);
+
     private ModItems() {}
 
     public static void register(IEventBus modEventBus) {

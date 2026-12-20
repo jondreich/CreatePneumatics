@@ -18,6 +18,7 @@ SCHEMATICS = {
     "terminal": (9, 3, 9),
     "gauge": (7, 3, 7),
     "pipe": (7, 3, 7),
+    "station": (7, 4, 7),
 }
 
 

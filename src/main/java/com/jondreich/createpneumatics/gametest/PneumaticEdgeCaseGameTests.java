@@ -407,7 +407,8 @@ public class PneumaticEdgeCaseGameTests {
         String[] recipeIds = {
                 "pneumatic_compressor",
                 "pneumatic_terminal",
-                "pneumatic_gauge"
+                "pneumatic_gauge",
+                "pneumatic_station"
         };
         for (String id : recipeIds) {
             ResourceLocation key = ResourceLocation.fromNamespaceAndPath(CreatePneumatics.MODID, id);

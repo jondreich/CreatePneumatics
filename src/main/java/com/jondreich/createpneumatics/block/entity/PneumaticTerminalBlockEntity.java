@@ -6,6 +6,7 @@ import com.jondreich.createpneumatics.pneumatic.CarrierReceiver;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
+import com.jondreich.createpneumatics.pneumatic.PneumaticRouting;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
@@ -367,12 +368,9 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         double supply = PneumaticNetwork.supplyRpm(serverLevel, sourceRun);
         if (PneumaticMath.carrierSpeed(supply, sourceRun.pipeCount()) <= 0) return;
 
-        Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition,
-                pos -> !pos.equals(worldPosition)
-                        && serverLevel.isLoaded(pos)
-                        && serverLevel.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity
-                        && PneumaticCompressorBlockEntity.Flow.allows(flow,
-                                PneumaticCompressorBlockEntity.flowAt(serverLevel, pos)));
+        // A matching station on the way takes the package first; otherwise the nearest terminal the flow allows.
+        Optional<PneumaticNetwork.Route> route = PneumaticRouting.route(serverLevel, worldPosition,
+                PneumaticNetwork.pipesAdjacentTo(serverLevel, worldPosition), flow, stack);
         if (route.isEmpty()) return;
 
         Optional<PneumaticTransport.Journey> launched =
@@ -383,6 +381,11 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         journeys.add(launched.get());
         setChanged();
         openDoor();
+    }
+
+    /** Packages this terminal has sent that are still in the pipe. */
+    public int journeysInFlight() {
+        return journeys.size();
     }
 
     private int findFirstNonEmptySlot() {

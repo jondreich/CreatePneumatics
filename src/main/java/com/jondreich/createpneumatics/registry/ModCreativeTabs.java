@@ -21,6 +21,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.PNEUMATIC_COMPRESSOR.get());
                         output.accept(ModItems.PNEUMATIC_TERMINAL.get());
                         output.accept(ModItems.PNEUMATIC_GAUGE.get());
+                        output.accept(ModItems.PNEUMATIC_STATION.get());
                     })
                     .build());
 
