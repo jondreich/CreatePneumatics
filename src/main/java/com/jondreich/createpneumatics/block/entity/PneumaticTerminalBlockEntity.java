@@ -414,14 +414,14 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         boolean client = level != null && level.isClientSide;
         int buffered = client ? displayedBufferCount : bufferedPackageCount();
         int active = client ? displayedJourneyCount : journeys.size();
-        tooltip.add(Component.literal("Pneumatic Terminal").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("  Address filter: " + addressFilter).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("    Pneumatic Terminal").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.literal("     Address filter: " + addressFilter).withStyle(ChatFormatting.GRAY));
         if (level != null) {
-            tooltip.add(Component.literal("  Flow: " + describeFlow(PneumaticCompressorBlockEntity.flowAt(level, worldPosition)))
+            tooltip.add(Component.literal("     Flow: " + describeFlow(PneumaticCompressorBlockEntity.flowAt(level, worldPosition)))
                     .withStyle(ChatFormatting.GRAY));
         }
-        tooltip.add(Component.literal("  Buffered packages: " + buffered).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("  In transit: " + active).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("     Buffered packages: " + buffered).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("     In transit: " + active).withStyle(ChatFormatting.GRAY));
         return true;
     }
 }

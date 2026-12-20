@@ -107,17 +107,17 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
         boolean running = speed != 0 && hasAir && connected;
         String mode = speed > 0 ? "Pushing (terminal sends)" : speed < 0 ? "Sucking (terminal receives)" : "Stopped";
 
-        tooltip.add(Component.literal("Pneumatic Compressor")
+        tooltip.add(Component.literal("    Pneumatic Compressor")
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("  Speed: " + String.format("%.1f RPM", speed))
+        tooltip.add(Component.literal("     Speed: " + String.format("%.1f RPM", speed))
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("  Status: " + (running ? "Compressing" : "Idle"))
+        tooltip.add(Component.literal("     Status: " + (running ? "Compressing" : "Idle"))
                 .withStyle(running ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.literal("  Mode: " + mode)
+        tooltip.add(Component.literal("     Mode: " + mode)
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("  Air intake: " + (hasAir ? "OK" : "Blocked"))
+        tooltip.add(Component.literal("     Air intake: " + (hasAir ? "OK" : "Blocked"))
                 .withStyle(hasAir ? ChatFormatting.GRAY : ChatFormatting.RED));
-        tooltip.add(Component.literal("  Terminal: " + (connected ? "Connected" : "Not connected (point it at a terminal)"))
+        tooltip.add(Component.literal("     Terminal: " + (connected ? "Connected" : "Not connected (point it at a terminal)"))
                 .withStyle(connected ? ChatFormatting.GRAY : ChatFormatting.RED));
 
         return true;

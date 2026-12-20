@@ -261,14 +261,14 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
             }
         }
 
-        tooltip.add(Component.literal("Pneumatic Gauge").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal(String.format(Locale.ROOT, "  Pressure: %.1f AIR/pipe", pressureDensity))
+        tooltip.add(Component.literal("    Pneumatic Gauge").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Pressure: %.1f AIR/pipe", pressureDensity))
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("  Status: " + status).withStyle(statusColor));
+        tooltip.add(Component.literal("     Status: " + status).withStyle(statusColor));
         double carrierSpeed = PneumaticMath.carrierSpeedForDensity(pressureDensity);
         String travelLine = travel == Travel.NONE
-                ? "  Travel: no traffic"
-                : String.format(Locale.ROOT, "  Travel: %.1f blocks/s %s", carrierSpeed, travelDescription());
+                ? "     Travel: no traffic"
+                : String.format(Locale.ROOT, "     Travel: %.1f blocks/s %s", carrierSpeed, travelDescription());
         tooltip.add(Component.literal(travelLine).withStyle(ChatFormatting.GRAY));
         return true;
     }
