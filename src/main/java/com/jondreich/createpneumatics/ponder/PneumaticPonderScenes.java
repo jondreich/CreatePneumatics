@@ -2,10 +2,13 @@ package com.jondreich.createpneumatics.ponder;
 
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
+import com.jondreich.createpneumatics.block.PneumaticStationBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity.Travel;
+import com.jondreich.createpneumatics.block.entity.PneumaticStationBlockEntity;
+import com.jondreich.createpneumatics.block.entity.StationFilterSlot;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -32,6 +35,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Ponder tutorial scenes for the pneumatic blocks. The schematics only provide the checkerboard
@@ -51,6 +55,9 @@ public final class PneumaticPonderScenes {
                         PneumaticPonderTags.PNEUMATICS);
         helper.forComponents(ModBlocks.PRESSURIZED_FLUID_PIPE.getId())
                 .addStoryBoard("pneumatic/pipe", PneumaticPonderScenes::pipe,
+                        PneumaticPonderTags.PNEUMATICS);
+        helper.forComponents(ModBlocks.PNEUMATIC_STATION.getId())
+                .addStoryBoard("pneumatic/station", PneumaticPonderScenes::station,
                         PneumaticPonderTags.PNEUMATICS);
         helper.forComponents(ModBlocks.PNEUMATIC_TERMINAL.getId())
                 .addStoryBoard("pneumatic/terminal", PneumaticPonderScenes::terminal,
@@ -445,6 +452,103 @@ public final class PneumaticPonderScenes {
         openDoor(scene, destPos);
         scene.effects().indicateSuccess(chestPos);
         scene.idle(60);
+
+        scene.markAsFinished();
+    }
+
+    public static void station(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("pneumatic_station", "Dropping Packages with Pneumatic Stations");
+        basePlate(scene, 7);
+
+        BlockPos sourcePos = util.grid().at(0, 2, 3);
+        BlockPos destPos = util.grid().at(6, 2, 3);
+        BlockPos stationPos = util.grid().at(3, 2, 3);
+        BlockPos depotPos = util.grid().at(3, 1, 3);
+        Selection kinetic = util.select().fromTo(0, 3, 3, 0, 3, 4);
+
+        // A run raised one block, so the station's door can drop onto a depot standing on the floor.
+        placeBox(scene, util, 0, 2, 3, terminal(Direction.EAST));
+        placeBox(scene, util, 0, 3, 3, compressor(Direction.DOWN, false));
+        placeBox(scene, util, 0, 3, 4, motor(Direction.NORTH));
+        for (int x = 1; x <= 5; x++) {
+            placeBox(scene, util, x, 2, 3, x == 3
+                    ? ModBlocks.PNEUMATIC_STATION.get().defaultBlockState()
+                            .setValue(PneumaticStationBlock.AXIS, Direction.Axis.X)
+                            .setValue(PneumaticStationBlock.DOOR, Direction.DOWN)
+                    : pipe(Direction.Axis.X, x != 1 && x != 4, x != 2 && x != 5));
+        }
+        placeBox(scene, util, 6, 2, 3, terminal(Direction.WEST));
+        placeBox(scene, util, 6, 1, 3, Blocks.CHEST.defaultBlockState());
+        placeBox(scene, util, 3, 1, 3, AllBlocks.DEPOT.getDefaultState());
+        scene.world().setKineticSpeed(kinetic, 64);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 3, 6, 3, 4), Direction.DOWN);
+        scene.idle(15);
+
+        scene.overlay().showText(70)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(stationPos))
+                .text("A Pneumatic Station sits in a pipe run; packages pass straight through it");
+        scene.idle(75);
+
+        Vec3 filterSlot = Vec3.atLowerCornerOf(stationPos)
+                .add(StationFilterSlot.offsetFor(ModBlocks.PNEUMATIC_STATION.get().defaultBlockState()
+                        .setValue(PneumaticStationBlock.AXIS, Direction.Axis.X)
+                        .setValue(PneumaticStationBlock.DOOR, Direction.DOWN)));
+        scene.overlay().showFilterSlotInput(filterSlot, Direction.SOUTH, 60);
+        scene.idle(10);
+        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
+        PackageItem.addAddress(filter, "Depot");
+        scene.overlay().showControls(filterSlot, Pointing.UP, 40)
+                .rightClick()
+                .withItem(filter);
+        scene.idle(7);
+        scene.world().setFilterData(util.select().position(stationPos), PneumaticStationBlockEntity.class, filter);
+        scene.overlay().showText(75)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(filterSlot)
+                .text("Put a Package Filter in its slot to choose which addresses stop here");
+        scene.idle(80);
+
+        scene.overlay().showText(80)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().topOf(depotPos))
+                .text("Matching packages drop out of its door, onto a belt or depot, or into an inventory");
+        openDoor(scene, sourcePos);
+        sendPackage(scene, "Depot", 1.25, 3.5, 2, 3);
+        scene.world().modifyBlockEntity(stationPos, PneumaticStationBlockEntity.class,
+                be -> be.triggerEvent(PneumaticStationBlockEntity.DOOR_EVENT, 0));
+        ItemStack dropped = PackageStyles.getDefaultBox();
+        PackageItem.addAddress(dropped, "Depot");
+        scene.world().createItemOnBeltLike(depotPos, Direction.UP, dropped);
+        scene.idle(30);
+
+        scene.overlay().showText(70)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(4, 2, 3))
+                .text("Other packages carry on to the terminal");
+        openDoor(scene, sourcePos);
+        sendPackage(scene, "Home", 1.25, 5.75, 2, 3);
+        openDoor(scene, destPos);
+        scene.idle(25);
+
+        scene.overlay().showControls(util.vector().topOf(stationPos), Pointing.DOWN, 40)
+                .rightClick()
+                .withItem(AllItems.WRENCH.asStack());
+        scene.idle(7);
+        scene.world().modifyBlock(stationPos, PneumaticStationBlock::turnDoor, false);
+        scene.idle(10);
+        scene.overlay().showText(85)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().centerOf(stationPos))
+                .text("Wrench it to turn the door; a pipe leading out of the door carries packages on into another run");
+        scene.idle(85);
 
         scene.markAsFinished();
     }

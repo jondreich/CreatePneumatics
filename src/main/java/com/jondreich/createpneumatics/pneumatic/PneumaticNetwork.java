@@ -24,8 +24,9 @@ import java.util.function.Predicate;
 /**
  * Connected component of pressurized tubes ("a run") plus route finding and supply measurement.
  *
- * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}) and the
- * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals attach to one
+ * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}), the
+ * inline pneumatic gauge and the inline pneumatic station. Each joins other tube cells only along its axis.
+ * A station counts as {@link #STATION_TUBE_LENGTH} cells towards the run's tube length. Terminals attach to one
  * adjacent glass pipe, the one on their pipe side, and compressors couple onto terminals; neither is part of the graph itself.
  *
  * <p>Runs have no hard length cap. Scans only include currently loaded tube cells; unloaded sections are
@@ -34,9 +35,14 @@ import java.util.function.Predicate;
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
 
-    public record Network(List<BlockPos> pipes) {
+    /** How many cells a station counts as towards its run's tube length. */
+    public static final int STATION_TUBE_LENGTH = 2;
+
+    /** A run's tube cells and its tube length, in which each station counts as {@link #STATION_TUBE_LENGTH}. */
+    public record Network(List<BlockPos> pipes, int tubeLength) {
+        /** The run's tube length, which sets its air per block and package speed. */
         public int pipeCount() {
-            return pipes.size();
+            return tubeLength;
         }
 
         public boolean contains(BlockPos pos) {
@@ -59,9 +65,13 @@ public final class PneumaticNetwork {
         return level.isLoaded(pos) && isPipe(level.getBlockState(pos));
     }
 
-    /** A cell of a run: a glass pipe or an inline gauge. Both carry packages and count towards tube length. */
+    public static boolean isStation(BlockState state) {
+        return state.is(ModBlocks.PNEUMATIC_STATION.get());
+    }
+
+    /** A cell of a run: a glass pipe, an inline gauge or a station. All carry packages and count towards tube length. */
     public static boolean isTube(BlockState state) {
-        return isPipe(state) || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
+        return isPipe(state) || isStation(state) || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
     }
 
     public static boolean isTube(ServerLevel level, BlockPos pos) {
@@ -81,6 +91,7 @@ public final class PneumaticNetwork {
         if (!level.isLoaded(start) || !isTube(level, start)) return null;
 
         List<BlockPos> pipes = new ArrayList<>();
+        int tubeLength = 0;
         Set<BlockPos> visited = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         visited.add(start);
@@ -90,6 +101,7 @@ public final class PneumaticNetwork {
             BlockPos pos = queue.poll();
             pipes.add(pos);
             BlockState state = level.getBlockState(pos);
+            tubeLength += isStation(state) ? STATION_TUBE_LENGTH : 1;
             for (Direction direction : Direction.values()) {
                 if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos next = pos.relative(direction);
@@ -104,7 +116,7 @@ public final class PneumaticNetwork {
 
         if (pipes.isEmpty()) return null;
         pipes.sort(Comparator.comparingLong(BlockPos::asLong));
-        return new Network(List.copyOf(pipes));
+        return new Network(List.copyOf(pipes), tubeLength);
     }
 
     /** The pipe a terminal is attached to (at most one, on its pipe side), as a list. */
@@ -182,7 +194,17 @@ public final class PneumaticNetwork {
      */
     public static Optional<Route> findRoute(ServerLevel level, BlockPos sourceDevice,
                                             Predicate<BlockPos> destinationTest) {
-        List<BlockPos> starts = pipesAdjacentTo(level, sourceDevice);
+        return findRoute(level, pipesAdjacentTo(level, sourceDevice), sourceDevice, destinationTest, null);
+    }
+
+    /**
+     * As {@link #findRoute(ServerLevel, BlockPos, Predicate)}, from explicit start cells. With a
+     * {@code stationTest}, a station cell the search reaches (never a start cell) that passes it ends the
+     * route there, with the station as the destination and the route stopping on the cell before it.
+     */
+    public static Optional<Route> findRoute(ServerLevel level, List<BlockPos> starts, BlockPos sourceDevice,
+                                            Predicate<BlockPos> destinationTest,
+                                            Predicate<BlockPos> stationTest) {
         if (starts.isEmpty()) return Optional.empty();
 
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
@@ -197,6 +219,11 @@ public final class PneumaticNetwork {
         while (!queue.isEmpty()) {
             BlockPos pos = queue.poll();
 
+            BlockPos from = parent.get(pos);
+            if (stationTest != null && from != null && isStation(level.getBlockState(pos)) && stationTest.test(pos)) {
+                return Optional.of(new Route(pathTo(from, parent), pos.immutable()));
+            }
+
             // Check terminals attached to this pipe cell (each attaches through its pipe side only).
             BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
@@ -206,14 +233,7 @@ public final class PneumaticNetwork {
                 if (neighbor.equals(sourceDevice)) continue;
                 if (!PneumaticTerminalBlock.attachesOn(level, neighbor, direction.getOpposite())) continue;
                 if (!destinationTest.test(neighbor)) continue;
-                List<BlockPos> path = new ArrayList<>();
-                BlockPos cursor = pos;
-                while (cursor != null) {
-                    path.add(cursor);
-                    cursor = parent.get(cursor);
-                }
-                java.util.Collections.reverse(path);
-                return Optional.of(new Route(List.copyOf(path), neighbor.immutable()));
+                return Optional.of(new Route(pathTo(pos, parent), neighbor.immutable()));
             }
 
             // Expand through pipes (unloaded neighbours are skipped; there is no exploration cap).
@@ -231,5 +251,17 @@ public final class PneumaticNetwork {
         }
 
         return Optional.empty();
+    }
+
+    /** The cells from a start cell to {@code end}, following the search's parent links. */
+    private static List<BlockPos> pathTo(BlockPos end, Map<BlockPos, BlockPos> parent) {
+        List<BlockPos> path = new ArrayList<>();
+        BlockPos cursor = end;
+        while (cursor != null) {
+            path.add(cursor);
+            cursor = parent.get(cursor);
+        }
+        java.util.Collections.reverse(path);
+        return List.copyOf(path);
     }
 }

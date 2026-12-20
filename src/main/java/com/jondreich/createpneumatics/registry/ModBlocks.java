@@ -3,6 +3,7 @@ package com.jondreich.createpneumatics.registry;
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
+import com.jondreich.createpneumatics.block.PneumaticStationBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
 import com.simibubi.create.foundation.data.SharedProperties;
@@ -42,6 +43,9 @@ public final class ModBlocks {
 
     public static final DeferredBlock<PneumaticGaugeBlock> PNEUMATIC_GAUGE =
             BLOCKS.register("pneumatic_gauge", () -> new PneumaticGaugeBlock(brassMachine()));
+
+    public static final DeferredBlock<PneumaticStationBlock> PNEUMATIC_STATION =
+            BLOCKS.register("pneumatic_station", () -> new PneumaticStationBlock(brassMachine()));
 
     private ModBlocks() {}
 

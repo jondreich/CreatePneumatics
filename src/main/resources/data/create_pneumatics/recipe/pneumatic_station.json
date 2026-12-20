@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": { "item": "create:electron_tube" },
+    "P": { "item": "create_pneumatics:pressurized_fluid_pipe" },
+    "E": { "item": "create:weighted_ejector" },
+    "C": { "item": "create:chute" }
+  },
+  "pattern": [" T ", "PEP", " C "],
+  "result": { "count": 1, "id": "create_pneumatics:pneumatic_station" }
+}

@@ -24,6 +24,7 @@ public final class PneumaticPonderTags {
                 .add(ModBlocks.PNEUMATIC_COMPRESSOR.getId())
                 .add(ModBlocks.PRESSURIZED_FLUID_PIPE.getId())
                 .add(ModBlocks.PNEUMATIC_TERMINAL.getId())
-                .add(ModBlocks.PNEUMATIC_GAUGE.getId());
+                .add(ModBlocks.PNEUMATIC_GAUGE.getId())
+                .add(ModBlocks.PNEUMATIC_STATION.getId());
     }
 }

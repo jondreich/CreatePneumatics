@@ -20,9 +20,16 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import com.jondreich.createpneumatics.block.entity.PneumaticStationBlockEntity;
+
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Dispatches and animates Create packages travelling through a pressurized pipe run.
@@ -34,9 +41,72 @@ import java.util.Optional;
  * block entity so it survives chunk unloads. The visual owns no items and is simply discarded on
  * arrival, cancellation, or chunk unload; it can be respawned from the journey without duplicating
  * the package.
+ *
+ * <p>Several packages can be in a run at once. They queue rather than pass each other: a package stays at
+ * least {@link #SPACING} blocks behind the one ahead of it, and it waits short of a station that is holding a
+ * package until that package has been dropped. A sender launches nothing while the start of its run is full.
  */
 public final class PneumaticTransport {
     private PneumaticTransport() {}
+
+    /** The closest two packages in a run get, in blocks between their centres. */
+    public static final double SPACING = 1.0;
+    /** How often, in ticks, a package checks which way its run's air goes. */
+    private static final int HEADING_INTERVAL_TICKS = 5;
+    /** How far short of a clogged station's centre a package waits: just outside its body. */
+    private static final double STATION_STOP = 0.75;
+
+    /** Journeys ticked in the last couple of ticks, per level, so packages can see the ones ahead of them. */
+    private static final Map<ServerLevel, Set<Journey>> ACTIVE = new WeakHashMap<>();
+
+    private static Set<Journey> active(ServerLevel level) {
+        return ACTIVE.computeIfAbsent(level, l -> Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static boolean isLive(Journey journey, long gameTime) {
+        return journey.lastTicked >= gameTime - 2;
+    }
+
+    private static PneumaticStationBlockEntity cloggedStationAt(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof PneumaticStationBlockEntity station
+                && station.isClogged() ? station : null;
+    }
+
+    /**
+     * Whether a package can enter {@code route} now: its first cell is not a station holding a package and no
+     * package is waiting within {@link #SPACING} of the start.
+     */
+    public static boolean entryClear(ServerLevel level, PneumaticNetwork.Route route) {
+        if (route.pipes().isEmpty()) return true;
+        if (cloggedStationAt(level, route.pipes().get(0)) != null) return false;
+        Line line = Line.of(route.pipes(), route.destination());
+        long now = level.getGameTime();
+        for (Journey other : active(level)) {
+            if (!isLive(other, now)) continue;
+            double along = line.along(other);
+            if (!Double.isNaN(along) && along > -0.5 && along < SPACING) return false;
+        }
+        return true;
+    }
+
+    /** A route's straight line: progress {@code p} along it is the centre of its first cell plus {@code p} blocks. */
+    private record Line(Vec3 origin, Vec3 dir) {
+        static Line of(List<BlockPos> pipes, BlockPos destination) {
+            Vec3 origin = Vec3.atCenterOf(pipes.get(0));
+            Vec3 toEnd = Vec3.atCenterOf(destination).subtract(origin);
+            return new Line(origin, toEnd.lengthSqr() < 1e-9 ? Vec3.ZERO : toEnd.normalize());
+        }
+
+        /** Where {@code other} is along this line, or NaN if it is off the line or travelling another way. */
+        double along(Journey other) {
+            if (dir == Vec3.ZERO || other.pipes.isEmpty()) return Double.NaN;
+            if (Line.of(other.pipes, other.destination).dir.dot(dir) < 0.5) return Double.NaN;
+            Vec3 offset = other.currentPosition().subtract(origin);
+            double along = offset.dot(dir);
+            if (offset.subtract(dir.scale(along)).lengthSqr() > 0.25 * 0.25) return Double.NaN;
+            return along;
+        }
+    }
 
     /** Speed check only; resolves the live supply from the routed run's first pipe. */
     public static boolean canLaunch(ServerLevel level, BlockPos sourceDevice, PneumaticNetwork.Route route) {
@@ -66,6 +136,7 @@ public final class PneumaticTransport {
         int packagesInTube = PneumaticNetwork.packagesInTube(level, network) + 1;
         double speed = PneumaticMath.carrierSpeed(supply, network.pipeCount(), packagesInTube);
         if (speed <= 0) return Optional.empty();
+        if (!entryClear(level, route)) return Optional.empty();
 
         Journey journey = new Journey(route, payload.copy(), speed);
         journey.ensureCarrier(level);
@@ -75,13 +146,17 @@ public final class PneumaticTransport {
 
     /** One package in flight. Owned (and ticked) by the sending block entity. */
     public static final class Journey {
-        private final List<BlockPos> pipes;
-        private final BlockPos destination;
+        private List<BlockPos> pipes;
+        private BlockPos destination;
+        /** Set while neither way along the run is open; the package waits in place until one is. */
+        private transient boolean stalled;
         private ItemStack payload;
         /** Current live speed, updated each tick from supply, tube length and packages in the run's tubes. */
         private double speedBlocksPerSecond;
         private double progressBlocks;
         private transient int carrierEntityId = -1;
+        /** Game time this journey was last ticked; it blocks others only while it is still being ticked. */
+        private transient long lastTicked = Long.MIN_VALUE;
 
         public Journey(PneumaticNetwork.Route route, ItemStack payload, double speedBlocksPerSecond) {
             this.pipes = new ArrayList<>(route.pipes());
@@ -186,6 +261,8 @@ public final class PneumaticTransport {
          * live speed. Returns {@code true} once the journey is finished (delivered) so the owner can remove it.
          */
         public boolean tick(ServerLevel level, double liveSpeedBlocksPerSecond) {
+            lastTicked = level.getGameTime();
+            active(level).add(this);
             // Pause while the package's current chunk or the destination chunk is unloaded. Do not
             // advance progress, spawn visuals, or drop the payload into an unloaded destination.
             if (!level.isLoaded(BlockPos.containing(currentPosition()))) return false;
@@ -202,10 +279,21 @@ public final class PneumaticTransport {
                 if (carrier == null) return false;
             }
 
-            progressBlocks += speedBlocksPerSecond / 20.0;
+            // Compressors can change direction mid-flight: follow the air the way it goes now.
+            if (level.getGameTime() % HEADING_INTERVAL_TICKS == 0) followFlow(level);
+            if (stalled) {
+                carrier.setDeltaMovement(Vec3.ZERO);
+                return false;
+            }
+
+            Vec3 before = currentPosition();
+
+            double next = Math.min(progressBlocks + speedBlocksPerSecond / 20.0, stopLimit(level));
+            if (next > progressBlocks) progressBlocks = next;
 
             if (progressBlocks >= totalBlocks()) {
                 carrier.discard();
+                active(level).remove(this);
                 deliver(level);
                 return true;
             }
@@ -213,9 +301,48 @@ public final class PneumaticTransport {
             Vec3 pos = currentPosition();
             carrier.setNoGravity(true);
             carrier.setInvulnerable(true);
-            carrier.setDeltaMovement(Vec3.ZERO);
+            // The per-tick step lets clients carry the box forward between position updates.
+            carrier.setDeltaMovement(pos.subtract(before));
             carrier.setPos(pos.x, pos.y, pos.z);
             return false;
+        }
+
+        /** Checks which way the run's air goes now, and turns the package around or holds it to match. */
+        private void followFlow(ServerLevel level) {
+            PneumaticHeading.Decision decision =
+                    PneumaticHeading.decide(level, pipes, destination, currentPosition(), payload);
+            stalled = decision instanceof PneumaticHeading.Stop;
+            if (decision instanceof PneumaticHeading.TurnAround turn) {
+                pipes = new ArrayList<>(turn.route().pipes());
+                destination = turn.route().destination().immutable();
+                progressBlocks = turn.progress();
+            }
+        }
+
+        /**
+         * How far this package may get this tick: up to its destination, but short of a station ahead that is
+         * holding a package, and {@link #SPACING} behind the next package ahead in the run.
+         */
+        private double stopLimit(ServerLevel level) {
+            double limit = totalBlocks();
+            for (int i = (int) Math.ceil(progressBlocks); i <= pipes.size(); i++) {
+                BlockPos cell = i < pipes.size() ? pipes.get(i) : destination;
+                if (i - STATION_STOP < progressBlocks - 1e-6) continue; // already entering it
+                if (cloggedStationAt(level, cell) != null) {
+                    limit = i - STATION_STOP;
+                    break;
+                }
+            }
+            if (pipes.isEmpty()) return limit;
+            Line line = Line.of(pipes, destination);
+            long now = level.getGameTime();
+            for (Journey other : active(level)) {
+                if (other == this || !isLive(other, now)) continue;
+                double along = line.along(other);
+                if (Double.isNaN(along) || along <= progressBlocks + 1e-6 || along > totalBlocks() + 0.5) continue;
+                limit = Math.min(limit, along - SPACING);
+            }
+            return limit;
         }
 
         /**
@@ -226,6 +353,7 @@ public final class PneumaticTransport {
             PneumaticPackageEntity carrier = resolveCarrier(level);
             if (carrier != null) carrier.discard();
             carrierEntityId = -1;
+            active(level).remove(this);
         }
 
         private void deliver(ServerLevel level) {

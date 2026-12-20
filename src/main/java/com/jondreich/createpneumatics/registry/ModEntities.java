@@ -19,6 +19,7 @@ public final class ModEntities {
                     .sized(0.5f, 0.5f)
                     .clientTrackingRange(10)
                     .updateInterval(2)
+                    .setShouldReceiveVelocityUpdates(true)
                     .build(CreatePneumatics.MODID + ":pneumatic_package"));
 
     private ModEntities() {}

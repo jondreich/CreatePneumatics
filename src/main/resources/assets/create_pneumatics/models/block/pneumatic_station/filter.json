@@ -1,0 +1,87 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "filter": "create_pneumatics:block/pneumatic_station_filter",
+    "particle": "create:block/brass_block"
+  },
+  "elements": [
+    {
+      "name": "filter_plate",
+      "from": [
+        6,
+        12.5,
+        1.5
+      ],
+      "to": [
+        10,
+        16.5,
+        2.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          14.5,
+          1.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#filter"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#filter"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            5,
+            4
+          ],
+          "texture": "#filter"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            5,
+            4
+          ],
+          "texture": "#filter"
+        },
+        "up": {
+          "uv": [
+            4,
+            0,
+            8,
+            1
+          ],
+          "texture": "#filter"
+        },
+        "down": {
+          "uv": [
+            4,
+            3,
+            8,
+            4
+          ],
+          "texture": "#filter"
+        }
+      }
+    }
+  ]
+}
