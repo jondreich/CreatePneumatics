@@ -10,7 +10,7 @@
   "create_pneumatics.ponder.tag.pneumatics.description": "Compressing air and sending packages through pressurized pipes",
   "create_pneumatics.ponder.pneumatic_compressor.header": "Compressing Air with Pneumatic Compressors",
   "create_pneumatics.ponder.pneumatic_compressor.text_1": "Place the Pneumatic Compressor against a Pneumatic Terminal: on top, below, or a side free of its door and pipe",
-  "create_pneumatics.ponder.pneumatic_compressor.text_2": "Drive it with a shaft from either side, and leave an air block beside it",
+  "create_pneumatics.ponder.pneumatic_compressor.text_2": "Drive it with a shaft from either side, and leave air beside one of its small intake ports",
   "create_pneumatics.ponder.pneumatic_compressor.text_3": "Turning forwards, it pushes: its terminal sends packages",
   "create_pneumatics.ponder.pneumatic_compressor.text_4": "Reversed, it sucks: its terminal receives packages",
   "create_pneumatics.ponder.pneumatic_compressor.text_5": "Each compressor adds up to 256 RPM to the run's supply; more RPM or more compressors mean faster packages",

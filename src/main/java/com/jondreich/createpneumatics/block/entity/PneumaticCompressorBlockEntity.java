@@ -15,9 +15,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Turns rotational force + adjacent air into live supply for the run of the terminal it is coupled onto.
- * The sign of its speed sets the terminal's flow: positive pushes (the terminal sends), negative sucks
- * (the terminal receives). Either direction contributes its absolute RPM, capped at
+ * Turns rotational force + air at its small intake ports into live supply for the run of the terminal it is
+ * coupled onto. The sign of its speed sets the terminal's flow: positive pushes (the terminal sends), negative
+ * sucks (the terminal receives). Either direction contributes its absolute RPM, capped at
  * {@link com.jondreich.createpneumatics.pneumatic.PneumaticConstants#MAX_COMPRESSOR_RPM}, to the run's supply.
  */
 public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
@@ -64,7 +64,8 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
 
     /**
      * Supply RPM contributed to a run by the compressors coupled onto the terminal at {@code terminalPos}.
-     * Sealed compressors (no adjacent air block) contribute nothing, though their rotation still sets flow.
+     * Sealed compressors (all three intake faces blocked) contribute nothing, though their rotation still
+     * sets flow.
      */
     public static double supplyAt(BlockGetter level, BlockPos terminalPos) {
         double supply = 0;
@@ -85,13 +86,19 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
         return level != null && PneumaticCompressorBlock.isConnectedAt(level, worldPosition, getBlockState());
     }
 
-    /** True when at least one adjacent block is open to air, which the compressor needs to produce supply. */
-    public boolean hasAdjacentAir(BlockGetter level) {
-        if (level == null) return false;
-        for (Direction direction : Direction.values()) {
-            if (level.getBlockState(worldPosition.relative(direction)).isAir()) return true;
+    /** Number of the compressor's three small intake faces with an air block directly beside them. */
+    public int openIntakeFaceCount(BlockGetter level) {
+        if (level == null) return 0;
+        int open = 0;
+        for (Direction direction : PneumaticCompressorBlock.intakeFaces(getBlockState())) {
+            if (level.getBlockState(worldPosition.relative(direction)).isAir()) open++;
         }
-        return false;
+        return open;
+    }
+
+    /** True when at least one intake face is open to air, which the compressor needs to produce supply. */
+    public boolean hasAdjacentAir(BlockGetter level) {
+        return openIntakeFaceCount(level) > 0;
     }
 
     @Override
@@ -99,7 +106,9 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
 
         float speed = getSpeed();
-        boolean hasAir = hasAdjacentAir(level);
+        int openIntakes = openIntakeFaceCount(level);
+        boolean hasAir = openIntakes > 0;
+        int totalIntakes = PneumaticCompressorBlock.intakeFaces(getBlockState()).size();
         boolean connected = isConnected();
         boolean running = speed != 0 && hasAir && connected;
         double output = connected && hasAir ? PneumaticMath.compressorSupplyRpm(speed) : 0;
@@ -115,7 +124,10 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
                 .withStyle(running ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         tooltip.add(Component.literal("     Mode: " + mode)
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("     Air intake: " + (hasAir ? "OK" : "Blocked"))
+        String intakeStatus = openIntakes > 0
+                ? openIntakes + "/" + totalIntakes + " ports open"
+                : "Blocked (0/" + totalIntakes + ")";
+        tooltip.add(Component.literal("     Air intake: " + intakeStatus)
                 .withStyle(hasAir ? ChatFormatting.GRAY : ChatFormatting.RED));
         tooltip.add(Component.literal("     Terminal: " + (connected ? "Connected" : "Not connected (point it at a terminal)"))
                 .withStyle(connected ? ChatFormatting.GRAY : ChatFormatting.RED));
