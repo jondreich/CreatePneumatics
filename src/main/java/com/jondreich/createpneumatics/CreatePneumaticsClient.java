@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics;
 
 import com.jondreich.createpneumatics.client.BrassPipeAttachmentModel;
+import com.jondreich.createpneumatics.client.BugReportClient;
 import com.jondreich.createpneumatics.client.PneumaticGaugeRenderer;
 import com.jondreich.createpneumatics.client.PneumaticPackageRenderer;
 import com.jondreich.createpneumatics.client.PneumaticStationRenderer;
@@ -39,6 +40,7 @@ public class CreatePneumaticsClient {
         modEventBus.addListener(CreatePneumaticsClient::clientInit);
         PneumaticCompressorClient.register(modEventBus);
         PneumaticTerminalClient.register(modEventBus);
+        BugReportClient.register();
     }
 
     /** Registers the client-only Ponder plugin before Ponder builds its index. */

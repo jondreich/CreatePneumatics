@@ -102,6 +102,10 @@ bash scripts/run-gametests.sh
 
 The suite covers the live supply/sqrt/congestion speed math, 16-block reference case and busy-line equilibrium points, advancement tree loading/parents/triggers, network scanning/routing (including unbounded runs and gauges counting as tube length), compressor supply and RPM stacking, terminal coupling and the air-intake supply requirement, one-way push/suck flow, live journey speed slowing with packages in tube, next-segment clearance, gauge supply/length/packages/travel measurement, Create Packager to Terminal to Terminal to Packager delivery, nearest-terminal routing, station filtering, dropping, sending on into another run, holding, in-pipe queueing and 2-block tube length, terminal interaction, placement, single-pipe attachment, wrenching and Packager pairing, recipe loading, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge pointer, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
 
+## Reporting bugs
+
+Pause the game and click **Report a Bug** in the pause menu. The button checks `gh auth status`; if the GitHub CLI is missing or not logged in, it opens the GitHub CLI install/login guide and shows instructions plus a Retry button. Once logged in, it closes the menu, hides the HUD, captures a clean in-game screenshot, and opens a form for a title and description. Submitting uploads the screenshot as a secret GitHub Gist and runs `gh issue create --repo jondreich/CreatePneumatics` with the description, embedded screenshot, and system information (mod/Create/Minecraft/NeoForge versions, Java, OS, GPU, window size).
+
 ## Development
 
 Requires Java 21 (Gradle will provision it via the foojay toolchain resolver if needed).
