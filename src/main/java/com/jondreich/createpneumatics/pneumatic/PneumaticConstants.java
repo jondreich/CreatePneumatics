@@ -18,12 +18,18 @@ package com.jondreich.createpneumatics.pneumatic;
  *       and no air is spent per trip; compressor stress is the ongoing cost.</li>
  *   <li>Below <b>1 RPM of supply per tube block</b> nothing moves. At exactly 1, packages travel at
  *       <b>2 blocks/s</b>.</li>
- *   <li><b>Speed = 2 × sqrt(air per block)</b> blocks/s, capped at <b>16 blocks/s</b>. Four times the
- *       air doubles the speed; four times the tube length halves it.</li>
+ *   <li><b>Speed = 2 × sqrt(air per block) / sqrt(packages in tube)</b> blocks/s, capped at
+ *       <b>16 blocks/s</b> after the congestion divisor. Four times the air doubles speed; four times
+ *       the tube length halves it; four times the packages in the tube halves it.</li>
  *   <li>A 16-block tube needs 16 RPM for 2 blocks/s (minimum), 256 RPM for 8 blocks/s, and
- *       4 × 256 = 1024 RPM for the 16 blocks/s maximum.</li>
- *   <li>Air per block of 1 / 4 / 16 / 64 gives 2 / 4 / 8 / 16 blocks/s. Full speed is reached at
- *       {@link #MAX_AIR_PER_BLOCK} air per block; extra compressor RPM adds nothing beyond that.</li>
+ *       4 × 256 = 1024 RPM for the 16 blocks/s maximum (with one package in the tube).</li>
+ *   <li>Air per block of 1 / 4 / 16 / 64 gives 2 / 4 / 8 / 16 blocks/s for one package. Full speed is
+ *       reached at {@link #MAX_AIR_PER_BLOCK} air per block, and extra compressor RPM can offset
+ *       congestion up to the cap.</li>
+ *   <li>At steady dispatch rate, packages in tube = send rate × tube length / speed. Substituting and
+ *       solving gives busy-line speed = 4 × supply RPM / (tube length² × send rate): 2× send rate halves
+ *       speed, 2× air doubles it, and 2× length quarters it. Live per-tick updates settle there without
+ *       storing a send rate.</li>
  * </ul>
  * Keep the numbers round and the formulas in {@link PneumaticMath} simple when rebalancing.
  */
@@ -35,13 +41,13 @@ public final class PneumaticConstants {
     /** Minimum air per block (supply RPM divided by tube length) needed to move packages at all. */
     public static final int MIN_AIR_PER_BLOCK = 1;
 
-    /** Air per block at which packages reach {@link #MAX_CARRIER_SPEED}; more air is capped. */
+    /** Air per block at which one package reaches {@link #MAX_CARRIER_SPEED}. */
     public static final int MAX_AIR_PER_BLOCK = 64;
 
-    /** Multiplier in {@code speed = factor × sqrt(air per block)}. */
+    /** Multiplier in {@code speed = factor × sqrt(air per block) / sqrt(packages in tube)}. */
     public static final int CARRIER_SPEED_FACTOR = 2;
 
-    /** Maximum package speed in blocks per second. */
+    /** Maximum package speed in blocks per second, applied after the congestion divisor. */
     public static final int MAX_CARRIER_SPEED = 16;
 
     // ---- Compressor -------------------------------------------------------------------------

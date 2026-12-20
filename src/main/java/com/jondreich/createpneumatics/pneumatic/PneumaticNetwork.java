@@ -2,6 +2,7 @@ package com.jondreich.createpneumatics.pneumatic;
 
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
+import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -147,6 +148,31 @@ public final class PneumaticNetwork {
             }
         }
         return supply;
+    }
+
+    /**
+     * Number of active journeys currently inside the run's tubes. Every loaded terminal attached to the
+     * run is inspected and each of its journeys is counted once if its first tube cell is in this run.
+     */
+    public static int packagesInTube(ServerLevel level, Network network) {
+        if (network == null) return 0;
+        Set<BlockPos> pipesInRun = new HashSet<>(network.pipes());
+        int count = 0;
+        Set<BlockPos> seenTerminals = new HashSet<>();
+        for (BlockPos pipe : network.pipes()) {
+            if (!isPipe(level, pipe)) continue;
+            for (Direction side : Direction.values()) {
+                BlockPos neighbour = pipe.relative(side);
+                if (!level.isLoaded(neighbour)) continue;
+                if (!PneumaticTerminalBlock.attachesOn(level, neighbour, side.getOpposite())) continue;
+                if (!seenTerminals.add(neighbour.immutable())) continue;
+                if (!(level.getBlockEntity(neighbour) instanceof PneumaticTerminalBlockEntity terminal)) continue;
+                for (PneumaticTransport.Journey journey : terminal.getActiveJourneys()) {
+                    if (!journey.pipes().isEmpty() && pipesInRun.contains(journey.pipes().get(0))) count++;
+                }
+            }
+        }
+        return count;
     }
 
     /**

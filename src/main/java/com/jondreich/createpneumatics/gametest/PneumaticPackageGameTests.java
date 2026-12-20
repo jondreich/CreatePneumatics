@@ -268,6 +268,74 @@ public class PneumaticPackageGameTests {
         });
     }
 
+    /**
+     * Live congestion: with a slow 5-block run (5 RPM supply -> 2 blocks/s base), two packages in the tube
+     * slow both to 2/sqrt(2) blocks/s, and packagesInTube reports both.
+     */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
+    public static void liveSpeedSlowsWithPackagesInTube(GameTestHelper helper) {
+        BlockPos source = new BlockPos(0, 1, 1);
+        BlockPos dest = new BlockPos(6, 1, 1);
+        for (int x = 1; x <= 5; x++) {
+            helper.setBlock(new BlockPos(x, 1, 1), ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        }
+        helper.setBlock(source, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
+        helper.setBlock(dest, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.WEST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
+        CompressorRigs.onTop(helper, source, 5, false);
+
+        PneumaticTerminalBlockEntity sourceBe = helper.getBlockEntity(source);
+        ServerLevel level = helper.getLevel();
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(1, 1, 1)));
+        if (network == null || network.pipeCount() != 5)
+            helper.fail("Expected a 5-pipe run, got " + (network == null ? "null" : network.pipeCount()));
+
+        sourceBe.getItemHandler(null).setStackInSlot(0, box("first"));
+        boolean[] secondQueued = {false};
+        boolean[] sawSecondTick = {false};
+        double expectedCongested = PneumaticMath.carrierSpeed(5, 5, 2);
+        double expectedSingle = PneumaticMath.carrierSpeed(5, 5, 1);
+
+        helper.succeedWhen(() -> {
+            if (!secondQueued[0]) {
+                if (!sourceBe.getItemHandler(null).getStackInSlot(0).isEmpty())
+                    helper.fail("Waiting for the first package to dispatch");
+                sourceBe.getItemHandler(null).setStackInSlot(0, box("second"));
+                secondQueued[0] = true;
+                // Wait: succeedWhen repeats while an assertion is thrown.
+                helper.fail("Second package queued");
+            }
+            java.util.List<PneumaticTransport.Journey> active = sourceBe.getActiveJourneys();
+            if (active.size() < 2)
+                helper.fail("Waiting for the second package to enter the tube");
+            if (!sawSecondTick[0]) {
+                // Wait one more terminal tick so both journeys recompute their live congested speed.
+                sawSecondTick[0] = true;
+                helper.fail("Waiting one tick for live speed update");
+            }
+            if (PneumaticNetwork.packagesInTube(level, network) != 2)
+                helper.fail("packagesInTube should report 2 packages, got "
+                        + PneumaticNetwork.packagesInTube(level, network));
+            for (PneumaticTransport.Journey journey : active) {
+                if (Math.abs(journey.speedBlocksPerSecond() - expectedCongested) > 0.05)
+                    helper.fail("Expected congested speed " + expectedCongested + " for 2 packages, got "
+                            + journey.speedBlocksPerSecond());
+            }
+            if (Math.abs(expectedCongested - expectedSingle / Math.sqrt(2)) > 1.0e-9)
+                helper.fail("Expected two packages to move at base/sqrt(2)");
+        });
+    }
+
+    private static ItemStack box(String address) {
+        ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 1)));
+        PackageItem.addAddress(box, address);
+        return box;
+    }
+
     private static int countChestPackages(ChestBlockEntity chest) {
         int count = 0;
         for (int slot = 0; slot < chest.getContainerSize(); slot++) {
