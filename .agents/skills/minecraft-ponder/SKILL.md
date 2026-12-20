@@ -92,8 +92,8 @@ Current progression (guide build order, optional gauge branch):
 | `terminal` | `root` | `inventory_changed` terminal | Craft the package doorway |
 | `compressor` | `terminal` | `inventory_changed` compressor | Craft the pressure source |
 | `gauge` | `compressor` | `inventory_changed` gauge | Optional: read supply/speed |
-| `return_to_sender` | `compressor` | custom `create_pneumatics:package_sent` | Launch a package through a terminal |
-| `full_speed` | `return_to_sender` | custom `create_pneumatics:max_speed` | Launch at 16 blocks/s (goal frame) |
+| `post_haste` | `compressor` | custom `create_pneumatics:package_sent` | Launch a package through a terminal |
+| `full_speed` | `post_haste` | custom `create_pneumatics:max_speed` | Launch at 16 blocks/s (goal frame) |
 
 Custom triggers: `ModTriggers` (`advancement/ModTriggers.java`) registers simple `SimpleCriterionTrigger` instances in `RegisterEvent` when the registry is `BuiltInRegistries.TRIGGER_TYPES`; each has a no-condition criteria JSON `"trigger": "create_pneumatics:<id>"`. Server code calls `ModTriggers.onPackageLaunched(level, sourcePos, speed)` from `PneumaticTransport.launch`, awarding nearby `ServerPlayer`s within 64 blocks. Fire parent triggers before child triggers in the same event (`PACKAGE_SENT` then `MAX_SPEED`) so a max-speed launch unlocks both.
 

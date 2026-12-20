@@ -1,5 +1,5 @@
 {
-  "parent": "create_pneumatics:return_to_sender",
+  "parent": "create_pneumatics:post_haste",
   "criteria": {
     "0": {
       "trigger": "create_pneumatics:max_speed"

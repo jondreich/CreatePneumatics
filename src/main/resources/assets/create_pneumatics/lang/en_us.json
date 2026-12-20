@@ -44,8 +44,8 @@
   "advancement.create_pneumatics.compressor.desc": "Craft a Pneumatic Compressor and couple it onto a terminal to supply pressure",
   "advancement.create_pneumatics.gauge": "Read the Room",
   "advancement.create_pneumatics.gauge.desc": "Craft a Pneumatic Gauge to read a run's supply, tube length, packages in tube and package speed",
-  "advancement.create_pneumatics.return_to_sender": "Return to Sender",
-  "advancement.create_pneumatics.return_to_sender.desc": "Send a Create package through a Pneumatic Terminal's pressurized tube run",
   "advancement.create_pneumatics.full_speed": "Blown Away",
-  "advancement.create_pneumatics.full_speed.desc": "Launch a package at the maximum 16 blocks/s"
+  "advancement.create_pneumatics.full_speed.desc": "Launch a package at the maximum 16 blocks/s",
+  "advancement.create_pneumatics.post_haste": "Post Haste",
+  "advancement.create_pneumatics.post_haste.desc": "Send a Create package through a Pneumatic Terminal's pressurized tube run"
 }

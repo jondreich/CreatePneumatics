@@ -31,8 +31,8 @@ public class AdvancementGameTests {
                 "terminal", "root",
                 "compressor", "terminal",
                 "gauge", "compressor",
-                "return_to_sender", "compressor",
-                "full_speed", "return_to_sender"
+                "post_haste", "compressor",
+                "full_speed", "post_haste"
         );
 
         for (Map.Entry<String, String> entry : parents.entrySet()) {
@@ -76,7 +76,7 @@ public class AdvancementGameTests {
             }
             ResourceLocation triggerId = BuiltInRegistries.TRIGGER_TYPES.getKey(criterion.trigger());
             String expectedTrigger = switch (name) {
-                case "return_to_sender" -> "create_pneumatics:package_sent";
+                case "post_haste" -> "create_pneumatics:package_sent";
                 case "full_speed" -> "create_pneumatics:max_speed";
                 default -> "minecraft:inventory_changed";
             };
