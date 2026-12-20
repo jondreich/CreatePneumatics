@@ -4,10 +4,8 @@ import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
-import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,9 +21,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class PneumaticCompressorGameTests {
 
-    /** A motor-driven compressor standing on a terminal fills the terminal's pipe run with AIR. */
+    /** A motor-driven compressor supplies its terminal's pipe run with its RPM. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
-    public static void compressorFillsTerminalRun(GameTestHelper helper) {
+    public static void compressorSuppliesTerminalRun(GameTestHelper helper) {
         BlockPos terminal = new BlockPos(1, 1, 1);
         BlockPos pipe = new BlockPos(2, 1, 1);
         terminalWithRun(helper, terminal);
@@ -33,21 +31,30 @@ public class PneumaticCompressorGameTests {
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
+        double expectedAir = 64.0 / 3.0;
+        double expectedSpeed = 2 * Math.sqrt(expectedAir);
 
         helper.succeedWhen(() -> {
             PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
             if (!be.isConnected()) helper.fail("Compressor did not couple onto the terminal below it", compressor);
             PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
-            if (network == null) helper.fail("Terminal run was not found", pipe);
-            double air = PneumaticNetworkData.get(level).getAir(network);
-            if (air <= 0.0) helper.fail("Compressor has not added any AIR yet");
-            if (air > 30.0 + 1e-6) helper.fail("AIR exceeded the 3-pipe run's capacity: " + air);
+            if (network == null || network.pipeCount() != 3)
+                helper.fail("Terminal run was not found", pipe);
+            double supply = PneumaticNetwork.supplyRpm(level, network);
+            if (Math.abs(supply - 64) > 0.1)
+                helper.fail("Expected 64 RPM supply, got " + supply);
+            double airPerBlock = PneumaticMath.airPerBlock(supply, network.pipeCount());
+            if (Math.abs(airPerBlock - expectedAir) > 0.01)
+                helper.fail("Expected " + expectedAir + " air/block, got " + airPerBlock);
+            double speed = PneumaticMath.carrierSpeed(supply, network.pipeCount());
+            if (Math.abs(speed - expectedSpeed) > 0.01)
+                helper.fail("Expected " + expectedSpeed + " blocks/s, got " + speed);
         });
     }
 
-    /** Without an adjacent air block the compressor stays idle even while spinning. */
+    /** Without an adjacent air block the compressor adds no supply, but its rotation still sets flow. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
-    public static void compressorRequiresAdjacentAir(GameTestHelper helper) {
+    public static void blockedCompressorAddsNoSupplyButSetsFlow(GameTestHelper helper) {
         BlockPos terminal = new BlockPos(1, 1, 1);
         BlockPos pipe = new BlockPos(2, 1, 1);
         terminalWithRun(helper, terminal);
@@ -55,17 +62,23 @@ public class PneumaticCompressorGameTests {
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
+        BlockPos absTerminal = helper.absolutePos(terminal);
 
-        helper.runAfterDelay(60, () -> {
+        helper.runAfterDelay(20, () -> {
             PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
             if (be.getSpeed() == 0) helper.fail("Compressor is not spinning, so the test proves nothing", compressor);
-            double air = PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe));
-            if (air > 1.0e-6) helper.fail("Blocked compressor should not add AIR, got " + air);
+            if (be.hasAdjacentAir(level)) helper.fail("Sealed compressor should have no adjacent air", compressor);
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
+            if (PneumaticNetwork.supplyRpm(level, network) > 1.0e-6)
+                helper.fail("Blocked compressor should contribute no supply");
+            PneumaticCompressorBlockEntity.Flow flow = PneumaticCompressorBlockEntity.flowAt(level, absTerminal);
+            if (!flow.pushes() || flow.sucks())
+                helper.fail("Sealed compressor should still set pushing flow, got " + flow);
             helper.succeed();
         });
     }
 
-    /** Compressors no longer feed pipes: one pointed straight at a pipe couples onto nothing and adds no AIR. */
+    /** Compressors never feed pipes: one pointed straight at a pipe couples onto nothing and adds no supply. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
     public static void compressorIgnoresPipes(GameTestHelper helper) {
         BlockPos compressor = new BlockPos(2, 1, 1);
@@ -77,13 +90,15 @@ public class PneumaticCompressorGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
 
-        helper.runAfterDelay(60, () -> {
+        helper.runAfterDelay(20, () -> {
             PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
             if (be.getSpeed() == 0) helper.fail("Compressor is not spinning, so the test proves nothing", compressor);
             if (be.isConnected() || helper.getBlockState(compressor).getValue(PneumaticCompressorBlock.CONNECTED))
                 helper.fail("Compressor claims to couple onto a pipe", compressor);
-            double air = PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe));
-            if (air > 1.0e-6) helper.fail("A pipe in front of a compressor should get no AIR, got " + air);
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
+            if (network == null) helper.fail("Pipe run was not found", pipe);
+            if (PneumaticNetwork.supplyRpm(level, network) > 1.0e-6)
+                helper.fail("A pipe in front of a compressor should get no supply");
             helper.succeed();
         });
     }
@@ -146,9 +161,9 @@ public class PneumaticCompressorGameTests {
         helper.succeed();
     }
 
-    /** The crankshaft passes through both sides, so one motor drives a row of compressors on neighbouring terminals. */
+    /** The crankshaft passes through both sides, so one motor drives a row of compressors whose RPM adds up. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
-    public static void chainedCompressorsShareOneShaft(GameTestHelper helper) {
+    public static void chainedCompressorsShareOneShaftAndAddSupply(GameTestHelper helper) {
         BlockPos[] terminals = {new BlockPos(1, 1, 1), new BlockPos(2, 1, 1)};
         for (BlockPos terminal : terminals) {
             helper.setBlock(terminal.north(), xPipe());
@@ -168,8 +183,68 @@ public class PneumaticCompressorGameTests {
                 if (be.getSpeed() == 0) helper.fail("Compressor is not driven through the shared shaft", terminal.above());
                 if (!be.isConnected()) helper.fail("Compressor is not coupled onto its terminal", terminal.above());
             }
-            if (PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe)) <= 0.0)
-                helper.fail("The chained compressors have not added any AIR yet");
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
+            if (network == null || network.pipeCount() != 2)
+                helper.fail("Expected a 2-tube shared run");
+            double supply = PneumaticNetwork.supplyRpm(level, network);
+            if (Math.abs(supply - 128) > 0.2)
+                helper.fail("Two 64 RPM compressors on one run should supply 128 RPM, got " + supply);
+            // 128 RPM over 2 blocks is 64 air/block, the maximum speed.
+            if (Math.abs(PneumaticMath.carrierSpeed(supply, 2) - 16) > 0.01)
+                helper.fail("128 RPM over 2 blocks should give the 16 blocks/s maximum");
+        });
+    }
+
+    /** Changing compressor RPM changes the live supply and package speed on the same run. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
+    public static void rpmAddsToRunSupply(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(1, 1, 1);
+        BlockPos pipe = new BlockPos(2, 1, 1);
+        terminalWithRun(helper, terminal);
+        BlockPos compressor = CompressorRigs.onTop(helper, terminal, 32, false);
+
+        ServerLevel level = helper.getLevel();
+        BlockPos absPipe = helper.absolutePos(pipe);
+        BlockPos motor = compressor.east();
+
+        helper.runAfterDelay(10, () -> {
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
+            double supply = PneumaticNetwork.supplyRpm(level, network);
+            if (Math.abs(supply - 32) > 0.2)
+                helper.fail("32 RPM compressor should supply 32 RPM, got " + supply);
+            if (Math.abs(PneumaticMath.carrierSpeed(supply, 3) - 2 * Math.sqrt(32.0 / 3.0)) > 0.02)
+                helper.fail("Unexpected speed for 32 RPM over 3 blocks");
+
+            CompressorRigs.drive(helper, motor, Direction.WEST, 64);
+            helper.runAfterDelay(10, () -> {
+                PneumaticNetwork.Network updated = PneumaticNetwork.scan(level, absPipe);
+                double newSupply = PneumaticNetwork.supplyRpm(level, updated);
+                if (Math.abs(newSupply - 64) > 0.2)
+                    helper.fail("Changing motor to 64 RPM should supply 64 RPM, got " + newSupply);
+                if (PneumaticMath.carrierSpeed(newSupply, 3) <= PneumaticMath.carrierSpeed(32, 3))
+                    helper.fail("Higher RPM should give a higher package speed");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A stopped compressor contributes no supply, so the run has zero speed. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
+    public static void stoppedCompressorAddsNoSupply(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(1, 1, 1);
+        BlockPos pipe = new BlockPos(2, 1, 1);
+        terminalWithRun(helper, terminal);
+        CompressorRigs.onTop(helper, terminal, 0, false);
+
+        ServerLevel level = helper.getLevel();
+        BlockPos absPipe = helper.absolutePos(pipe);
+        helper.runAfterDelay(20, () -> {
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
+            double supply = PneumaticNetwork.supplyRpm(level, network);
+            if (supply > 1.0e-6) helper.fail("Stopped compressor should supply 0 RPM, got " + supply);
+            if (PneumaticMath.carrierSpeed(supply, network.pipeCount()) != 0)
+                helper.fail("A run with no supply should have 0 speed");
+            helper.succeed();
         });
     }
 
@@ -179,55 +254,6 @@ public class PneumaticCompressorGameTests {
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
                 .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
         for (int i = 1; i <= 3; i++) helper.setBlock(terminal.east(i), xPipe());
-    }
-
-    /**
-     * A compressor holds its run at the pressure its RPM sets: a full run with a 32 RPM compressor bleeds
-     * down to 4 AIR/pipe and stays there instead of sitting at the maximum.
-     */
-    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
-    public static void rpmSetsRunPressure(GameTestHelper helper) {
-        double target = PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(32));
-        if (Math.abs(target - 4) > 1.0e-9) helper.fail("32 RPM should hold 4 AIR/pipe, got " + target);
-        if (PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(128)) != PneumaticConstants.MAX_AIR_PER_PIPE)
-            helper.fail("Full RPM should hold the maximum pressure");
-        if (PneumaticMath.targetAirPerPipe(0) != 0) helper.fail("A stopped compressor should hold nothing");
-
-        BlockPos terminal = new BlockPos(1, 1, 1);
-        for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 1), xPipe());
-        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
-                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
-                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
-        CompressorRigs.onTop(helper, terminal, 32, false);
-
-        ServerLevel level = helper.getLevel();
-        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(2, 1, 1)));
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        data.setAir(network, PneumaticMath.capacity(network.pipeCount()));
-        helper.succeedWhen(() -> {
-            double density = PneumaticMath.airPerPipe(data.getAir(network), network.pipeCount());
-            if (Math.abs(density - target) > 0.01)
-                helper.fail("Run should settle at " + target + " AIR/pipe, reads " + density);
-        });
-    }
-
-    /** With no compressor driving it, a run bleeds BLEED_AIR_PER_PIPE_PER_SECOND per pipe until empty. */
-    @GameTest(template = "empty_7x3x3")
-    public static void idleRunBleeds(GameTestHelper helper) {
-        for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 1), xPipe());
-        ServerLevel level = helper.getLevel();
-        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(2, 1, 1)));
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        double full = PneumaticMath.capacity(network.pipeCount());
-        data.setAir(network, full);
-        helper.runAfterDelay(20, () -> {
-            double expected = full - PneumaticConstants.BLEED_AIR_PER_PIPE_PER_SECOND * network.pipeCount();
-            double perTick = PneumaticConstants.BLEED_AIR_PER_PIPE_PER_SECOND * network.pipeCount() / 20.0;
-            double air = data.getAir(network);
-            if (Math.abs(air - expected) > perTick + 1.0e-9)
-                helper.fail("After one idle second the run should hold about " + expected + " AIR, got " + air);
-            helper.succeed();
-        });
     }
 
     static BlockState xPipe() {

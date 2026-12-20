@@ -5,83 +5,63 @@ package com.jondreich.createpneumatics.pneumatic;
  *
  * <p>All values are whole numbers in builder-friendly units:
  * <ul>
- *   <li><b>AIR</b> – pressure units. AIR is a property of a whole pipe run, not of a single pipe cell.</li>
- *   <li><b>pipe / block</b> – one straight pressurized brass tube block.</li>
- *   <li><b>RPM</b> – Create rotation speed; 128 RPM is "full speed".</li>
+ *   <li><b>RPM</b> – Create rotation speed; a compressor's supply contribution is its RPM, capped at
+ *       {@link #MAX_COMPRESSOR_RPM}.</li>
+ *   <li><b>tube block</b> – one straight pressurized brass tube cell (glass pipe or inline gauge).</li>
+ *   <li><b>air per block</b> – total compressor RPM divided by the run's tube length.</li>
  *   <li><b>speed</b> – blocks travelled per second (20 game ticks = 1 second).</li>
  * </ul>
  *
  * <h2>How the model feels in practice</h2>
  * <ul>
- *   <li>A run of <b>10 pipes</b> holds at most 10 × 10 = <b>100 AIR</b>.</li>
- *   <li>One compressor at full speed (128 RPM) adds 4 AIR/s per pipe × 10 pipes = <b>40 AIR/s</b>,
- *       so it fills an empty 10-pipe run in 2.5 seconds.</li>
- *   <li>At 64 RPM it adds 20 AIR/s, at 32 RPM 10 AIR/s — half speed, half the air.</li>
- *   <li>RPM also sets the pressure a run settles at: 128 RPM holds 10 AIR/pipe (9 blocks/s),
- *       64 RPM 6 AIR/pipe (5 blocks/s), 32 RPM 4 AIR/pipe (3 blocks/s). Air above that, or all of it
- *       once the compressors stop, bleeds away at 2 AIR/s per pipe.</li>
- *   <li>Pressure density is AIR per pipe: 2 AIR/pipe is the bare minimum (1 block/s),
- *       10 AIR/pipe is the maximum (9 blocks/s). Below 2 AIR/pipe there is not enough pressure
- *       and carriers will not launch.</li>
- *   <li>Sending one carrier 10 blocks costs 5 + 10 = 15 AIR. A single 128 RPM compressor can
- *       therefore sustain about 40 / 15 ≈ 2–3 carriers per second over that run.</li>
+ *   <li>Pressure is live: <b>air per block = total compressor RPM / tube length</b>. Nothing is stored
+ *       and no air is spent per trip; compressor stress is the ongoing cost.</li>
+ *   <li>Below <b>1 RPM of supply per tube block</b> nothing moves. At exactly 1, packages travel at
+ *       <b>2 blocks/s</b>.</li>
+ *   <li><b>Speed = 2 × sqrt(air per block)</b> blocks/s, capped at <b>16 blocks/s</b>. Four times the
+ *       air doubles the speed; four times the tube length halves it.</li>
+ *   <li>A 16-block tube needs 16 RPM for 2 blocks/s (minimum), 256 RPM for 8 blocks/s, and
+ *       4 × 256 = 1024 RPM for the 16 blocks/s maximum.</li>
+ *   <li>Air per block of 1 / 4 / 16 / 64 gives 2 / 4 / 8 / 16 blocks/s. Full speed is reached at
+ *       {@link #MAX_AIR_PER_BLOCK} air per block; extra compressor RPM adds nothing beyond that.</li>
  * </ul>
  * Keep the numbers round and the formulas in {@link PneumaticMath} simple when rebalancing.
  */
 public final class PneumaticConstants {
     private PneumaticConstants() {}
 
-    // ---- Pressure storage -------------------------------------------------------------------
+    // ---- Pressure and speed -----------------------------------------------------------------
 
-    /** Maximum AIR a single pipe block can hold (run capacity = this × number of pipes). */
-    public static final int MAX_AIR_PER_PIPE = 10;
+    /** Minimum air per block (supply RPM divided by tube length) needed to move packages at all. */
+    public static final int MIN_AIR_PER_BLOCK = 1;
 
-    /** Minimum pressure density needed to move carriers at all (AIR per pipe). */
-    public static final int MIN_AIR_PER_PIPE = 2;
-    /** AIR per second a run loses, per pipe, while above the pressure its compressors hold it at. */
-    public static final int BLEED_AIR_PER_PIPE_PER_SECOND = 2;
+    /** Air per block at which packages reach {@link #MAX_CARRIER_SPEED}; more air is capped. */
+    public static final int MAX_AIR_PER_BLOCK = 64;
+
+    /** Multiplier in {@code speed = factor × sqrt(air per block)}. */
+    public static final int CARRIER_SPEED_FACTOR = 2;
+
+    /** Maximum package speed in blocks per second. */
+    public static final int MAX_CARRIER_SPEED = 16;
 
     // ---- Compressor -------------------------------------------------------------------------
 
-    /** Compressor speed (RPM) that counts as 100% output. Faster than this is clamped to 100%. */
-    public static final int COMPRESSOR_FULL_RPM = 128;
-
-    /** AIR per second added to the whole run, per pipe, at 100% compressor output. */
-    public static final int AIR_PER_PIPE_PER_SECOND_AT_FULL_RPM = 4;
+    /** Maximum useful speed (RPM) a single compressor contributes to its run's supply. */
+    public static final int MAX_COMPRESSOR_RPM = 256;
 
     /** Create stress impact of the compressor (SU per RPM, standard Create convention). */
     public static final int COMPRESSOR_STRESS_IMPACT = 8;
 
-    // ---- Carriers and speed -----------------------------------------------------------------
+    // ---- Package timing ---------------------------------------------------------------------
 
-    /** Fixed AIR cost of launching one carrier into the tubes. */
-    public static final int AIR_COST_PER_CARRIER = 5;
-
-    /** Additional AIR cost for every pipe block a carrier passes through (charged at launch). */
-    public static final int AIR_COST_PER_BLOCK_TRAVELED = 1;
-
-    /** Carrier speed at exactly {@link #MIN_AIR_PER_PIPE} AIR per pipe. */
-    public static final int MIN_CARRIER_SPEED = 1;
-
-    /** Carrier speed at (or above) {@link #MAX_AIR_PER_PIPE} AIR per pipe. */
-    public static final int MAX_CARRIER_SPEED = 9;
-
-    /** Maximum pipe cells a route search will explore, as a safety valve against huge networks. */
-    public static final int MAX_ROUTE_LENGTH = 256;
-
-    /** Maximum pipe cells in a single run; larger runs are rejected rather than half-scanned. */
-    public static final int MAX_NETWORK_PIPES = 4096;
-
-    // ---- Carrier timing ---------------------------------------------------------------------
-
-    /** How long a carrier waits at a terminal before trying to send the next package (ticks). */
+    /** How long a terminal waits before trying to send the next package (ticks). */
     public static final int DISPATCH_INTERVAL_TICKS = 10;
 
     /** Ticks a terminal waits between pulling packages from adjacent inventories (keeps inventories cheap). */
     public static final int TRANSFER_INTERVAL_TICKS = 10;
 
-    /** Ticks between pressure updates while a compressor ticks. */
-    public static final int PRESSURE_UPDATE_INTERVAL_TICKS = 1;
+    /** Ticks between live run measurements on gauges and terminal goggles. */
+    public static final int RUN_MEASURE_INTERVAL_TICKS = 5;
 
     // ---- Terminal defaults ------------------------------------------------------------------
 

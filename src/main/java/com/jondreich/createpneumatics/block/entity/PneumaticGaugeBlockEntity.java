@@ -5,7 +5,6 @@ import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntit
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
@@ -26,19 +25,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Measures the run the gauge is part of: its pressure density (AIR per pipe), and which way packages could
- * travel through the gauge under the one-way flow rules. Both are synced to clients, where the dial's pointer
- * slides towards the end packages travel to, further for faster carriers, and eases there as Create's needles do.
+ * Measures the run the gauge is part of: its live supply (summed compressor RPM), tube length, resulting
+ * air per block and package speed, and which way packages could travel through the gauge under the one-way
+ * flow rules. Reading and travel are synced to clients, where the dial's pointer slides towards the end
+ * packages travel to, further for faster packages, and eases there as Create's needles do.
  */
 public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
-    // Status thresholds derived from the tunable pressure range: 2 = minimum launchable pressure,
-    // 3 = halfway from minimum to maximum, 4 = top quarter of the pressure range.
-    private static final double PRESSURE_SPAN =
-            PneumaticConstants.MAX_AIR_PER_PIPE - PneumaticConstants.MIN_AIR_PER_PIPE;
-    private static final double MIN_PRESSURE = PneumaticConstants.MIN_AIR_PER_PIPE;
-    private static final double GOOD_PRESSURE = MIN_PRESSURE + PRESSURE_SPAN / 2.0;
-    private static final double MAX_PRESSURE = MIN_PRESSURE + PRESSURE_SPAN * 0.75;
-
     /** Which way packages could travel through the gauge, along its axis. */
     public enum Travel {
         /** No terminal on one side can send to a terminal on the other. */
@@ -60,8 +52,10 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     public record Endpoint(int coordinate, Flow flow) {}
 
     private int tickCounter;
-    /** Last measured pressure in AIR per pipe, quantized to 0.1 and synced to clients. */
-    private double pressureDensity;
+    /** Summed compressor RPM supplying the run, synced to clients. */
+    private double supplyRpm;
+    /** Effective loaded tube length of the run in blocks, synced to clients. */
+    private int tubeLength;
     /** Last measured travel through the gauge, synced to clients. */
     private Travel travel = Travel.NONE;
 
@@ -77,21 +71,22 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
     }
 
-    /** Maps pressure density (AIR per pipe) to a status from 0 (empty) to 4 (maximum). */
+    /** Maps air per block to a status from 0 (no supply) to 4 (maximum speed reached). */
     public static int statusForDensity(double density) {
         if (!Double.isFinite(density) || density <= 0) return 0;
-        if (density < MIN_PRESSURE) return 1;
-        if (density < GOOD_PRESSURE) return 2;
-        if (density < MAX_PRESSURE) return 3;
+        if (density < PneumaticConstants.MIN_AIR_PER_BLOCK) return 1;
+        double speed = PneumaticMath.carrierSpeedForDensity(density);
+        if (speed < PneumaticConstants.MAX_CARRIER_SPEED / 2.0) return 2;
+        if (speed < PneumaticConstants.MAX_CARRIER_SPEED) return 3;
         return 4;
     }
 
     /**
      * Where the pointer settles, from -1 (fully back) to 1 (fully forward): the travel's direction scaled by
-     * the carrier speed's share of the maximum. Centred when nothing can travel or it could go either way.
+     * the package speed's share of the maximum. Centred when nothing can travel or it could go either way.
      */
-    public static float dialTargetFor(Travel travel, double density) {
-        double speed = PneumaticMath.carrierSpeedForDensity(density);
+    public static float dialTargetFor(Travel travel, double airPerBlock) {
+        double speed = PneumaticMath.carrierSpeedForDensity(airPerBlock);
         return (float) (travel.sign() * Mth.clamp(speed / PneumaticConstants.MAX_CARRIER_SPEED, 0, 1));
     }
 
@@ -138,17 +133,33 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         return travel;
     }
 
-    public double getPressureDensity() {
-        return pressureDensity;
+    public double getSupplyRpm() {
+        return supplyRpm;
+    }
+
+    public int getTubeLength() {
+        return tubeLength;
+    }
+
+    /** Live supply divided by tube length. */
+    public double getAirPerBlock() {
+        return PneumaticMath.airPerBlock(supplyRpm, tubeLength);
+    }
+
+    /** Resulting package speed for the displayed supply and tube length. */
+    public double getCarrierSpeed() {
+        return PneumaticMath.carrierSpeed(supplyRpm, tubeLength);
     }
 
     public int getStatus() {
-        return statusForDensity(pressureDensity);
+        return statusForDensity(getAirPerBlock());
     }
 
-    /** Sets the shown pressure directly. Ponder's level is client-side and never measures. */
-    public void setDisplayedPressure(double density) {
-        pressureDensity = Double.isFinite(density) && density >= 0 ? density : 0;
+    /** Sets the displayed supply, tube length and travel directly; Ponder's level is client-side and never measures. */
+    public void setDisplayedRun(double supplyRpm, int tubeLength, Travel shown) {
+        this.supplyRpm = Double.isFinite(supplyRpm) && supplyRpm >= 0 ? supplyRpm : 0;
+        this.tubeLength = Math.max(0, tubeLength);
+        this.travel = shown == null ? Travel.NONE : shown;
     }
 
     /** Sets the shown travel directly, for Ponder. */
@@ -156,18 +167,24 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         travel = shown == null ? Travel.NONE : shown;
     }
 
+    /** Sets the shown supply directly, for Ponder. */
+    public void setDisplayedSupply(double supplyRpm) {
+        this.supplyRpm = Double.isFinite(supplyRpm) && supplyRpm >= 0 ? supplyRpm : 0;
+    }
+
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
-        tag.putDouble("Pressure", pressureDensity);
+        tag.putDouble("Supply", supplyRpm);
+        tag.putInt("TubeLength", tubeLength);
         tag.putByte("Travel", (byte) travel.ordinal());
     }
 
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
-        if (tag.contains("Pressure"))
-            setDisplayedPressure(tag.getDouble("Pressure"));
+        if (tag.contains("Supply")) setDisplayedSupply(tag.getDouble("Supply"));
+        if (tag.contains("TubeLength")) tubeLength = Math.max(0, tag.getInt("TubeLength"));
         int ordinal = tag.getByte("Travel");
         setDisplayedTravel(ordinal >= 0 && ordinal < Travel.values().length ? Travel.values()[ordinal] : Travel.NONE);
     }
@@ -181,25 +198,28 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
             return;
         }
         if (!(level instanceof ServerLevel serverLevel)) return;
-        if (++tickCounter < 5) return;
+        if (++tickCounter < PneumaticConstants.RUN_MEASURE_INTERVAL_TICKS) return;
         tickCounter = 0;
 
-        double density = 0;
-        Travel measured = Travel.NONE;
-        PneumaticNetworkData data = PneumaticNetworkData.get(serverLevel);
-        PneumaticNetwork.Network network = data.networkAt(serverLevel, worldPosition);
+        double measuredSupply = 0;
+        int measuredLength = 0;
+        Travel measuredTravel = Travel.NONE;
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(serverLevel, worldPosition);
         if (network != null) {
-            density = PneumaticMath.airPerPipe(data.getAir(network), network.pipeCount());
+            measuredLength = network.pipeCount();
+            measuredSupply = PneumaticNetwork.supplyRpm(serverLevel, network);
             Direction.Axis axis = getBlockState().getValue(RotatedPillarBlock.AXIS);
-            measured = travelThrough(endpointsOf(serverLevel, network, axis),
+            measuredTravel = travelThrough(endpointsOf(serverLevel, network, axis),
                     axis.choose(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()));
         }
 
-        // Only resend block entity data when the displayed (1 decimal) pressure or the travel changes.
-        double quantized = Math.round(density * 10.0) / 10.0;
-        if (Math.abs(pressureDensity - quantized) > 1.0e-6 || measured != travel) {
-            pressureDensity = quantized;
-            travel = measured;
+        boolean changed = Math.abs(supplyRpm - measuredSupply) > 1.0e-3
+                || tubeLength != measuredLength
+                || travel != measuredTravel;
+        if (changed) {
+            supplyRpm = measuredSupply;
+            tubeLength = measuredLength;
+            travel = measuredTravel;
             sendData();
         }
     }
@@ -210,9 +230,9 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
      */
     private void animatePointer() {
         prevDialState = dialState;
-        float target = dialTargetFor(travel, pressureDensity);
+        float target = dialTargetFor(travel, getAirPerBlock());
         dialState += (target - dialState) * .125f;
-        boolean flowing = PneumaticMath.carrierSpeedForDensity(pressureDensity) > 0;
+        boolean flowing = getCarrierSpeed() > 0;
         boolean tremble = Math.abs(target) >= 1 || travel == Travel.BOTH && flowing;
         if (tremble && level.random.nextFloat() < 1 / 2f)
             dialState += (level.random.nextFloat() - .5f) * .04f;
@@ -240,7 +260,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         ChatFormatting statusColor;
         switch (getStatus()) {
             case 0 -> {
-                status = "No pressure";
+                status = "No supply";
                 statusColor = ChatFormatting.DARK_GRAY;
             }
             case 1 -> {
@@ -262,13 +282,18 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         }
 
         tooltip.add(Component.literal("    Pneumatic Gauge").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Pressure: %.1f AIR/pipe", pressureDensity))
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Supply: %.1f RPM", supplyRpm))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("     Tube length: " + tubeLength + " blocks")
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Air per block: %.1f", getAirPerBlock()))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal(String.format(Locale.ROOT, "     Speed: %.1f blocks/s", getCarrierSpeed()))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("     Status: " + status).withStyle(statusColor));
-        double carrierSpeed = PneumaticMath.carrierSpeedForDensity(pressureDensity);
-        String travelLine = travel == Travel.NONE
+        String travelLine = travel == Travel.NONE || getCarrierSpeed() <= 0
                 ? "     Travel: no traffic"
-                : String.format(Locale.ROOT, "     Travel: %.1f blocks/s %s", carrierSpeed, travelDescription());
+                : "     Travel: " + travelDescription();
         tooltip.add(Component.literal(travelLine).withStyle(ChatFormatting.GRAY));
         return true;
     }

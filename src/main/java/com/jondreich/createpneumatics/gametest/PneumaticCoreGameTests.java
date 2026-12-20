@@ -18,28 +18,55 @@ import java.util.Optional;
 @GameTestHolder(CreatePneumatics.MODID)
 @PrefixGameTestTemplate(false)
 public class PneumaticCoreGameTests {
+    private static final double EPS = 1.0e-9;
 
-    /** Balance formulas behave as documented in PneumaticConstants. */
+    /** Balance formulas behave as documented in PneumaticConstants, including the 16-block reference case. */
     @GameTest(template = "empty")
     public static void pressureMathFollowsConstants(GameTestHelper helper) {
-        int pipes = 10;
-        if (PneumaticMath.capacity(pipes) != 10 * PneumaticConstants.MAX_AIR_PER_PIPE)
-            helper.fail("Unexpected run capacity: " + PneumaticMath.capacity(pipes));
-        if (PneumaticMath.fillPerSecond(pipes, 1.0) != 40.0)
-            helper.fail("Unexpected full-RPM fill rate: " + PneumaticMath.fillPerSecond(pipes, 1.0));
-        if (PneumaticMath.fillPerSecond(pipes, 0.5) != 20.0)
-            helper.fail("Unexpected half-RPM fill rate: " + PneumaticMath.fillPerSecond(pipes, 0.5));
-        if (PneumaticMath.carrierSpeed(19.0, pipes) != 0)
-            helper.fail("Pressure below minimum should not move carriers");
-        if (PneumaticMath.carrierSpeed(20.0, pipes) != PneumaticConstants.MIN_CARRIER_SPEED)
-            helper.fail("Minimum density should give minimum speed");
-        if (PneumaticMath.carrierSpeed(100.0, pipes) != PneumaticConstants.MAX_CARRIER_SPEED)
-            helper.fail("Maximum density should give maximum speed");
-        if (PneumaticMath.carrierSpeed(60.0, pipes) != 5.0)
-            helper.fail("6 AIR/pipe should give 5 blocks/s, got " + PneumaticMath.carrierSpeed(60.0, pipes));
-        if (PneumaticMath.tripCost(10) != PneumaticConstants.AIR_COST_PER_CARRIER + 10)
-            helper.fail("Unexpected trip cost: " + PneumaticMath.tripCost(10));
+        // Compressor supply: absolute RPM capped at MAX_COMPRESSOR_RPM.
+        if (PneumaticMath.compressorSupplyRpm(0) != 0) helper.fail("Stopped compressor should supply 0");
+        if (PneumaticMath.compressorSupplyRpm(128) != 128) helper.fail("128 RPM compressor should supply 128");
+        if (PneumaticMath.compressorSupplyRpm(-256) != 256) helper.fail("Reverse RPM should supply its magnitude");
+        if (PneumaticMath.compressorSupplyRpm(512) != PneumaticConstants.MAX_COMPRESSOR_RPM)
+            helper.fail("Over-speed compressor should cap at MAX_COMPRESSOR_RPM");
+        if (PneumaticMath.compressorSupplyRpm(Double.NaN) != 0) helper.fail("NaN RPM should supply 0");
+
+        // airPerBlock = supply / exact tube length (no rounding).
+        if (Math.abs(PneumaticMath.airPerBlock(16, 16) - 1.0) > EPS)
+            helper.fail("16 RPM over 16 blocks should be 1 air/block");
+        if (Math.abs(PneumaticMath.airPerBlock(16, 24) - (16.0 / 24.0)) > EPS)
+            helper.fail("Odd lengths must use exact division, got " + PneumaticMath.airPerBlock(16, 24));
+        if (PneumaticMath.airPerBlock(64, 0) != 0) helper.fail("Empty run should have 0 air/block");
+
+        // Reference 16-block tube: 16 -> 2 b/s, 256 -> 8 b/s, 4x256 -> 16 b/s.
+        checkSpeed(helper, 16, 16, 2.0, "16 RPM over 16 blocks");
+        checkSpeed(helper, 256, 16, 8.0, "256 RPM over 16 blocks");
+        checkSpeed(helper, 1024, 16, 16.0, "4 x 256 RPM over 16 blocks");
+        checkSpeed(helper, 64, 16, 4.0, "64 RPM over 16 blocks");
+        checkSpeed(helper, 15, 16, 0.0, "below 1 air/block");
+        checkSpeed(helper, 0, 16, 0.0, "no supply");
+        checkSpeed(helper, 4096, 16, 16.0, "far above max density");
+        if (PneumaticMath.carrierSpeedForDensity(PneumaticConstants.MAX_AIR_PER_BLOCK)
+                != PneumaticConstants.MAX_CARRIER_SPEED)
+            helper.fail("MAX_AIR_PER_BLOCK should give exactly MAX_CARRIER_SPEED");
+
+        // 4x air doubles speed; 4x tube length halves it.
+        double base = PneumaticMath.carrierSpeed(64, 16);
+        if (Math.abs(PneumaticMath.carrierSpeed(256, 16) - 2 * base) > EPS)
+            helper.fail("4x supply should double speed");
+        if (Math.abs(PneumaticMath.carrierSpeed(64, 64) - base / 2) > EPS)
+            helper.fail("4x tube length should halve speed");
+        if (Math.abs(PneumaticMath.ticksPerBlock(2) - 10.0) > EPS
+                || Math.abs(PneumaticMath.ticksPerBlock(16) - 1.25) > EPS)
+            helper.fail("Unexpected ticksPerBlock values");
+
         helper.succeed();
+    }
+
+    private static void checkSpeed(GameTestHelper helper, double supply, int length, double expected, String what) {
+        double actual = PneumaticMath.carrierSpeed(supply, length);
+        if (Math.abs(actual - expected) > EPS)
+            helper.fail("Expected " + expected + " blocks/s for " + what + ", got " + actual);
     }
 
     /** A straight run of brass pipes is discovered as one network and routes to a terminal. */

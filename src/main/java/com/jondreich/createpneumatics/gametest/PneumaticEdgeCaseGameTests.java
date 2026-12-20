@@ -9,7 +9,6 @@ import com.jondreich.createpneumatics.menu.PneumaticTerminalMenu;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
-import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
@@ -41,6 +40,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import java.util.List;
+import java.util.Optional;
 
 @GameTestHolder(CreatePneumatics.MODID)
 @PrefixGameTestTemplate(false)
@@ -48,66 +48,59 @@ public class PneumaticEdgeCaseGameTests {
 
     private static final double EPS = 1.0e-6;
 
-    /** Boundary conditions of the pure pressure formulas. */
+    /** Boundary conditions of the pure live-supply formulas. */
     @GameTest(template = "empty")
     public static void pressureMathEdgeCases(GameTestHelper helper) {
-        // fillTick clamps to run capacity.
-        double cap = PneumaticMath.capacity(3);
-        if (Math.abs(cap - 30.0) > EPS) helper.fail("Expected 3-pipe capacity 30, got " + cap);
-        double filled = PneumaticMath.fillTick(0.0, 3, 1.0, 1);
-        if (Math.abs(filled - 0.6) > EPS) helper.fail("Expected 0.6 AIR after one full-power tick on 3 pipes, got " + filled);
-        if (Math.abs(PneumaticMath.fillTick(29.5, 3, 1.0, 20) - cap) > EPS)
-            helper.fail("fillTick should clamp to capacity");
-        if (Math.abs(PneumaticMath.fillTick(cap, 3, 1.0, 20) - cap) > EPS)
-            helper.fail("fillTick should not exceed capacity from an already-full run");
+        // Degenerate inputs never produce pressure or speed.
+        if (PneumaticMath.airPerBlock(-5, 10) != 0) helper.fail("Negative supply should give 0 air/block");
+        if (PneumaticMath.airPerBlock(10, 0) != 0) helper.fail("Empty run should give 0 air/block");
+        if (PneumaticMath.airPerBlock(Double.NaN, 10) != 0) helper.fail("NaN supply should give 0 air/block");
+        if (PneumaticMath.airPerBlock(10, -1) != 0) helper.fail("Negative length should give 0 air/block");
 
-        // afterTrip floors at zero instead of going negative.
-        if (PneumaticMath.afterTrip(3.0, 10) != 0.0) helper.fail("afterTrip should floor at 0");
-        if (PneumaticMath.afterTrip(8.0, 3) != 0.0) helper.fail("afterTrip should floor at 0 at exact trip cost");
-        if (Math.abs(PneumaticMath.afterTrip(10.0, 3) - 2.0) > EPS)
-            helper.fail("Expected 2 AIR remaining from 10 after a 3-block trip, got " + PneumaticMath.afterTrip(10.0, 3));
+        // Threshold is exactly 1 air/block.
+        if (PneumaticMath.hasEnoughPressure(9, 10))
+            helper.fail("0.9 air/block should be below minimum");
+        if (!PneumaticMath.hasEnoughPressure(10, 10))
+            helper.fail("Exactly 1 air/block should meet the minimum");
+        if (PneumaticMath.hasEnoughPressure(100, 0))
+            helper.fail("A run with no tube length should never launch");
 
-        // canAffordTrip requires both minimum density and enough total AIR.
-        if (PneumaticMath.canAffordTrip(19.0, 10, 0))
-            helper.fail("Trip should be unaffordable one AIR below minimum density");
-        if (!PneumaticMath.canAffordTrip(20.0, 10, 0))
-            helper.fail("Trip should be affordable at exactly minimum density and base cost");
-        if (PneumaticMath.canAffordTrip(8.0, 3, 5))
-            helper.fail("Trip should be unaffordable when total AIR is below trip cost despite sufficient density");
-        if (!PneumaticMath.canAffordTrip(10.0, 3, 5))
-            helper.fail("Trip should be affordable with exactly enough AIR for the cost");
+        // Square-root curve boundaries and clamping.
+        double eps = 1.0e-9;
+        if (PneumaticMath.carrierSpeedForDensity(0.999) != 0)
+            helper.fail("Density just below 1 should stop packages");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(1) - 2) > eps)
+            helper.fail("Density 1 should give 2 blocks/s");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(4) - 4) > eps)
+            helper.fail("Density 4 should give 4 blocks/s");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(16) - 8) > eps)
+            helper.fail("Density 16 should give 8 blocks/s");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(64) - 16) > eps)
+            helper.fail("Density 64 should give 16 blocks/s");
+        if (Math.abs(PneumaticMath.carrierSpeedForDensity(1000) - PneumaticConstants.MAX_CARRIER_SPEED) > eps)
+            helper.fail("Speed should clamp to MAX_CARRIER_SPEED above 64 air/block");
+        if (PneumaticMath.carrierSpeedForDensity(Double.NaN) != 0
+                || PneumaticMath.carrierSpeedForDensity(-2) != 0)
+            helper.fail("Non-finite or negative density should give 0 speed");
+        if (PneumaticMath.carrierSpeed(0, 10) != 0)
+            helper.fail("No supply should give 0 carrier speed");
 
-        // Compressor power fraction boundaries.
-        if (PneumaticMath.compressorPowerFraction(0.0) != 0.0)
-            helper.fail("Stopped compressor should have 0 power fraction");
-        if (PneumaticMath.compressorPowerFraction(64.0) != 0.5)
-            helper.fail("64 RPM should be half power, got " + PneumaticMath.compressorPowerFraction(64.0));
-        if (PneumaticMath.compressorPowerFraction(128.0) != 1.0)
-            helper.fail("128 RPM should be full power");
-        if (PneumaticMath.compressorPowerFraction(512.0) != 1.0)
-            helper.fail("Over-speed compressor should clamp to 1, got " + PneumaticMath.compressorPowerFraction(512.0));
-
-        // Carrier speed clamps above maximum density.
-        double overfull = PneumaticMath.carrierSpeed(200.0, 10);
-        if (overfull != PneumaticConstants.MAX_CARRIER_SPEED)
-            helper.fail("carrierSpeed should clamp to MAX_CARRIER_SPEED above max density, got " + overfull);
-        if (PneumaticMath.carrierSpeed(100.0, 10) != PneumaticConstants.MAX_CARRIER_SPEED)
-            helper.fail("Max density should give MAX_CARRIER_SPEED");
-        if (PneumaticMath.carrierSpeed(0.0, 10) != 0.0)
-            helper.fail("Empty run should give 0 carrier speed");
-
-        // A zero-block route still pays the base carrier cost.
-        if (PneumaticMath.tripCost(0) != PneumaticConstants.AIR_COST_PER_CARRIER)
-            helper.fail("Zero-block trip should cost base carrier cost, got " + PneumaticMath.tripCost(0));
-        if (PneumaticMath.tripCost(3) != PneumaticConstants.AIR_COST_PER_CARRIER + 3)
-            helper.fail("Unexpected 3-block trip cost: " + PneumaticMath.tripCost(3));
+        if (!Double.isInfinite(PneumaticMath.ticksPerBlock(0))
+                || !Double.isInfinite(PneumaticMath.ticksPerBlock(Double.NaN)))
+            helper.fail("Non-positive speed should take infinite ticks per block");
+        if (Math.abs(PneumaticMath.ticksPerBlock(2) - 10) > eps
+                || Math.abs(PneumaticMath.ticksPerBlock(16) - 1.25) > eps)
+            helper.fail("Unexpected ticksPerBlock values");
 
         helper.succeed();
     }
 
-    /** Launching a carrier deducts exactly tripCost(routeBlocks) from the attached run. */
-    @GameTest(template = "empty_7x3x3")
-    public static void terminalLaunchConsumesExactPressure(GameTestHelper helper) {
+    /**
+     * Launching uses the live supply and exact tube length, requires at least 1 air/block, and consumes
+     * nothing: launching twice on the same run gives the same speed.
+     */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 100)
+    public static void terminalLaunchUsesLiveSupply(GameTestHelper helper) {
         BlockPos sourceTerminal = new BlockPos(1, 1, 1);
         BlockPos pipe1 = new BlockPos(2, 1, 1);
         BlockPos pipe2 = new BlockPos(3, 1, 1);
@@ -116,35 +109,64 @@ public class PneumaticEdgeCaseGameTests {
 
         helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
-        helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
-        helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
-        helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(pipe1, xPipe());
+        helper.setBlock(pipe2, xPipe());
+        helper.setBlock(pipe3, xPipe());
         helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
 
         ServerLevel level = helper.getLevel();
-        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
-        if (network == null || network.pipeCount() != 3)
-            helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()));
-
-        // Launch directly so the charge is read in the same tick, before the idle run starts to bleed.
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        double startingAir = PneumaticMath.capacity(network.pipeCount());
-        data.setAir(network, startingAir);
         BlockPos dest = helper.absolutePos(destTerminal);
         var route = PneumaticNetwork.findRoute(level, helper.absolutePos(sourceTerminal), dest::equals);
         if (route.isEmpty()) helper.fail("Expected a route to the destination terminal");
-
         ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 2)));
-        if (PneumaticTransport.launch(level, helper.absolutePos(sourceTerminal), route.get(), box).isEmpty())
-            helper.fail("The carrier should launch from a full run");
 
-        int routeBlocks = 3;
-        double expectedRemaining = PneumaticMath.afterTrip(startingAir, routeBlocks);
-        double air = data.getAir(network);
-        if (Math.abs(air - expectedRemaining) > EPS)
-            helper.fail("Expected AIR " + expectedRemaining + " after one " + routeBlocks + "-block trip, got " + air);
-        helper.succeed();
+        // No compressor: no supply, so nothing launches even though the run exists.
+        if (PneumaticTransport.launch(level, helper.absolutePos(sourceTerminal), route.get(), box).isPresent())
+            helper.fail("A run with no compressor supply should not launch");
+
+        BlockPos compressor = CompressorRigs.onTop(helper, sourceTerminal, 64, false);
+        helper.runAfterDelay(5, () -> {
+            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
+            if (network == null || network.pipeCount() != 3)
+                helper.fail("Expected a 3-pipe run");
+            double supply = PneumaticNetwork.supplyRpm(level, network);
+            double expectedSpeed = PneumaticMath.carrierSpeed(supply, network.pipeCount());
+            if (Math.abs(supply - 64) > 0.1)
+                helper.fail("Expected 64 RPM supply from the compressor, got " + supply);
+            if (Math.abs(expectedSpeed - 2 * Math.sqrt(64.0 / 3)) > 1.0e-6)
+                helper.fail("Unexpected speed for 64 RPM over 3 blocks: " + expectedSpeed);
+
+            Optional<PneumaticTransport.Journey> first = PneumaticTransport.launch(
+                    level, helper.absolutePos(sourceTerminal), route.get(), box);
+            if (first.isEmpty()) {
+                helper.fail("The carrier should launch with 64 RPM over 3 blocks");
+                return;
+            }
+            if (Math.abs(first.get().speedBlocksPerSecond() - expectedSpeed) > 1.0e-6)
+                helper.fail("Journey speed " + first.get().speedBlocksPerSecond()
+                        + " does not match live run speed " + expectedSpeed);
+
+            Optional<PneumaticTransport.Journey> second = PneumaticTransport.launch(
+                    level, helper.absolutePos(sourceTerminal), route.get(), box);
+            if (second.isEmpty())
+                helper.fail("Launching must not consume stored air; a second launch should also succeed");
+            else if (Math.abs(second.get().speedBlocksPerSecond() - expectedSpeed) > 1.0e-6)
+                helper.fail("Launching twice should give the same speed");
+            first.get().discard(level);
+            if (second.isPresent()) second.get().discard(level);
+
+            // Stopping the compressor drops supply below minimum, so launches stop immediately.
+            CompressorRigs.drive(helper, compressor.east(), Direction.WEST, 0);
+            helper.runAfterDelay(5, () -> {
+                PneumaticNetwork.Network stopped = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
+                if (PneumaticNetwork.supplyRpm(level, stopped) > 1.0e-6)
+                    helper.fail("Stopped compressor should contribute no supply");
+                if (PneumaticTransport.launch(level, helper.absolutePos(sourceTerminal), route.get(), box).isPresent())
+                    helper.fail("A stopped compressor should not launch packages");
+                helper.succeed();
+            });
+        });
     }
 
     /** Terminals attach to an adjacent straight brass pipe regardless of the pipe's axis. */
@@ -163,11 +185,11 @@ public class PneumaticEdgeCaseGameTests {
     }
 
     /**
-     * An inline gauge is a tube cell: it joins the run along its axis, counts towards its capacity, lets
-     * routes pass through it, and reads the run's pressure (the one its compressor's RPM sets).
+     * An inline gauge is a tube cell: it joins the run along its axis, counts towards its tube length, lets
+     * routes pass through it, and reads the run's supply and resulting air per block and speed.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
-    public static void inlineGaugeJoinsRunAndReadsPressure(GameTestHelper helper) {
+    public static void inlineGaugeJoinsRunAndReadsSupplySpeed(GameTestHelper helper) {
         BlockPos sourceTerminal = new BlockPos(1, 1, 1);
         BlockPos pipe1 = new BlockPos(2, 1, 1);
         BlockPos gauge = new BlockPos(3, 1, 1);
@@ -194,16 +216,25 @@ public class PneumaticEdgeCaseGameTests {
         if (route.isEmpty() || route.get().blocks() != 3)
             helper.fail("Expected a 3-cell route through the gauge, got " + route);
 
-        // A 64 RPM compressor holds the run at the pressure its speed sets.
+        // A 64 RPM compressor on a 3-cell run gives 64 RPM supply, 64/3 air per block and 2*sqrt(64/3) speed.
         CompressorRigs.onTop(helper, sourceTerminal, 64, false);
-        double density = PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(64));
+        double expectedAir = 64.0 / 3.0;
+        double expectedSpeed = 2 * Math.sqrt(expectedAir);
 
         PneumaticGaugeBlockEntity gaugeBe = helper.getBlockEntity(gauge);
         helper.succeedWhen(() -> {
-            if (Math.abs(gaugeBe.getPressureDensity() - density) > 0.05)
-                helper.fail("Gauge reads " + gaugeBe.getPressureDensity() + " AIR/pipe, expected " + density, gauge);
-            if (gaugeBe.getStatus() < 2)
-                helper.fail("Gauge status should be at least low at minimum pressure", gauge);
+            if (Math.abs(gaugeBe.getSupplyRpm() - 64) > 0.1)
+                helper.fail("Gauge reads supply " + gaugeBe.getSupplyRpm() + ", expected 64 RPM", gauge);
+            if (gaugeBe.getTubeLength() != 3)
+                helper.fail("Gauge reads tube length " + gaugeBe.getTubeLength() + ", expected 3", gauge);
+            if (Math.abs(gaugeBe.getAirPerBlock() - expectedAir) > 0.05)
+                helper.fail("Gauge reads " + gaugeBe.getAirPerBlock() + " air/block, expected " + expectedAir, gauge);
+            if (Math.abs(gaugeBe.getCarrierSpeed() - expectedSpeed) > 0.05)
+                helper.fail("Gauge reads " + gaugeBe.getCarrierSpeed() + " blocks/s, expected " + expectedSpeed, gauge);
+            if (gaugeBe.getStatus() < 3)
+                helper.fail("Gauge status should be good at 21+ air/block, got " + gaugeBe.getStatus(), gauge);
+            if (gaugeBe.getTravel() != PneumaticGaugeBlockEntity.Travel.FORWARD)
+                helper.fail("Gauge travel should be forward from the pushing source, got " + gaugeBe.getTravel(), gauge);
         });
     }
 

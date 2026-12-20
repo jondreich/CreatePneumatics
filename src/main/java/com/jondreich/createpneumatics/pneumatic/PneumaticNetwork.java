@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics.pneumatic;
 
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
+import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,16 +21,19 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Connected component of pressurized tubes ("a run") plus route finding for carriers.
+ * Connected component of pressurized tubes ("a run") plus route finding and supply measurement.
  *
  * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}) and the
  * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals attach to one
  * adjacent glass pipe, the one on their pipe side, and compressors couple onto terminals; neither is part of the graph itself.
+ *
+ * <p>Runs have no hard length cap. Scans only include currently loaded tube cells; unloaded sections are
+ * skipped, so the effective tube length is the loaded connected run.
  */
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
 
-    public record Network(BlockPos anchor, List<BlockPos> pipes) {
+    public record Network(List<BlockPos> pipes) {
         public int pipeCount() {
             return pipes.size();
         }
@@ -51,18 +55,16 @@ public final class PneumaticNetwork {
     }
 
     public static boolean isPipe(ServerLevel level, BlockPos pos) {
-        if (!level.isLoaded(pos)) return false;
-        return isPipe(level.getBlockState(pos));
+        return level.isLoaded(pos) && isPipe(level.getBlockState(pos));
     }
 
-    /** A cell of a run: a glass pipe or an inline gauge. Both carry packages and hold pressure. */
+    /** A cell of a run: a glass pipe or an inline gauge. Both carry packages and count towards tube length. */
     public static boolean isTube(BlockState state) {
         return isPipe(state) || state.is(ModBlocks.PNEUMATIC_GAUGE.get());
     }
 
     public static boolean isTube(ServerLevel level, BlockPos pos) {
-        if (!level.isLoaded(pos)) return false;
-        return isTube(level.getBlockState(pos));
+        return level.isLoaded(pos) && isTube(level.getBlockState(pos));
     }
 
     /** Whether a straight tube cell runs along the given direction's axis. */
@@ -71,8 +73,8 @@ public final class PneumaticNetwork {
     }
 
     /**
-     * Scan the connected run containing {@code start}. Returns {@code null} when start is not
-     * a tube cell. The walk is capped at {@link PneumaticConstants#MAX_ROUTE_LENGTH} cells.
+     * Scan the connected run containing {@code start}. Returns {@code null} when start is not a
+     * tube cell. Unloaded neighbours are skipped; there is no cell-count cap.
      */
     public static Network scan(ServerLevel level, BlockPos start) {
         if (!level.isLoaded(start) || !isTube(level, start)) return null;
@@ -84,10 +86,6 @@ public final class PneumaticNetwork {
         queue.add(start);
 
         while (!queue.isEmpty()) {
-            if (pipes.size() >= PneumaticConstants.MAX_NETWORK_PIPES) {
-                // Refuse incomplete scans: a truncated run would get inconsistent anchors/capacities.
-                return null;
-            }
             BlockPos pos = queue.poll();
             pipes.add(pos);
             BlockState state = level.getBlockState(pos);
@@ -105,7 +103,7 @@ public final class PneumaticNetwork {
 
         if (pipes.isEmpty()) return null;
         pipes.sort(Comparator.comparingLong(BlockPos::asLong));
-        return new Network(pipes.get(0).immutable(), List.copyOf(pipes));
+        return new Network(List.copyOf(pipes));
     }
 
     /** The pipe a terminal is attached to (at most one, on its pipe side), as a list. */
@@ -119,6 +117,36 @@ public final class PneumaticNetwork {
     /** True when the terminal at the position is attached to a pipe. */
     public static boolean touchesPipe(ServerLevel level, BlockPos devicePos) {
         return !pipesAdjacentTo(level, devicePos).isEmpty();
+    }
+
+    /** The loaded run attached to {@code devicePos}, or {@code null} when it touches no tube. */
+    public static Network networkAdjacentTo(ServerLevel level, BlockPos devicePos) {
+        for (BlockPos pipe : pipesAdjacentTo(level, devicePos)) {
+            Network network = scan(level, pipe);
+            if (network != null) return network;
+        }
+        return null;
+    }
+
+    /**
+     * Total supply RPM of a run: the sum of the capped absolute RPM of every compressor coupled onto
+     * a terminal attached to one of the run's glass pipes. Sealed compressors (no adjacent air) add 0.
+     */
+    public static double supplyRpm(ServerLevel level, Network network) {
+        if (network == null) return 0;
+        double supply = 0;
+        Set<BlockPos> seenTerminals = new HashSet<>();
+        for (BlockPos pipe : network.pipes()) {
+            if (!isPipe(level, pipe)) continue;
+            for (Direction side : Direction.values()) {
+                BlockPos neighbour = pipe.relative(side);
+                if (!level.isLoaded(neighbour)) continue;
+                if (!PneumaticTerminalBlock.attachesOn(level, neighbour, side.getOpposite())) continue;
+                if (!seenTerminals.add(neighbour.immutable())) continue;
+                supply += PneumaticCompressorBlockEntity.supplyAt(level, neighbour);
+            }
+        }
+        return supply;
     }
 
     /**
@@ -140,10 +168,8 @@ public final class PneumaticNetwork {
             queue.add(start);
         }
 
-        int explored = 0;
-        while (!queue.isEmpty() && explored < PneumaticConstants.MAX_ROUTE_LENGTH) {
+        while (!queue.isEmpty()) {
             BlockPos pos = queue.poll();
-            explored++;
 
             // Check terminals attached to this pipe cell (each attaches through its pipe side only).
             BlockState state = level.getBlockState(pos);
@@ -164,7 +190,7 @@ public final class PneumaticNetwork {
                 return Optional.of(new Route(List.copyOf(path), neighbor.immutable()));
             }
 
-            // Expand through pipes.
+            // Expand through pipes (unloaded neighbours are skipped; there is no exploration cap).
             for (Direction direction : Direction.values()) {
                 if (!pipeConnectsTo(state, direction)) continue;
                 BlockPos next = pos.relative(direction);
@@ -180,5 +206,4 @@ public final class PneumaticNetwork {
 
         return Optional.empty();
     }
-
 }

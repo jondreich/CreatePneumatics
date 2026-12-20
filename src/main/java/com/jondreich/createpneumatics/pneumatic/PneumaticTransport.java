@@ -37,37 +37,33 @@ import java.util.Optional;
 public final class PneumaticTransport {
     private PneumaticTransport() {}
 
-    /** AIR and speed checks without consuming anything; resolves pressure from the routed run's first pipe. */
+    /** Speed check only; resolves the live supply from the routed run's first pipe. */
     public static boolean canLaunch(ServerLevel level, BlockPos sourceDevice, PneumaticNetwork.Route route) {
         if (route.pipes().isEmpty()) return false;
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        PneumaticNetwork.Network network = data.networkAt(level, route.pipes().get(0));
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, route.pipes().get(0));
         if (network == null) return false;
-        double air = data.getAir(network);
-        return PneumaticMath.canAffordTrip(air, network.pipeCount(), route.blocks());
+        double supply = PneumaticNetwork.supplyRpm(level, network);
+        return PneumaticMath.carrierSpeed(supply, network.pipeCount()) > 0;
     }
 
     /**
-     * Pay the AIR cost and create a journey. Returns empty when the payload is not a Create package,
-     * the source does not touch a pipe, pressure is below the minimum, or the run cannot afford the
-     * trip's AIR cost.
+     * Create a journey at the run's current live speed. Returns empty when the payload is not a Create
+     * package, the route starts off a pipe, or the run has less than
+     * {@link PneumaticConstants#MIN_AIR_PER_BLOCK} supply per tube block. Speed is snapshotted for the
+     * journey, and launching spends no stored air (there is none).
      */
     public static Optional<Journey> launch(ServerLevel level, BlockPos sourceDevice,
                                            PneumaticNetwork.Route route, ItemStack payload) {
         if (payload.isEmpty() || !PackageItem.isPackage(payload)) return Optional.empty();
         if (route.pipes().isEmpty()) return Optional.empty();
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        // The route starts on a specific run; charge AIR from that run, never from some other adjacent pipe line.
-        PneumaticNetwork.Network network = data.networkAt(level, route.pipes().get(0));
+        // The route starts on a specific run; measure that run, never some other adjacent pipe line.
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, route.pipes().get(0));
         if (network == null) return Optional.empty();
 
-        double air = data.getAir(network);
-        int pipeCount = network.pipeCount();
-        if (!PneumaticMath.canAffordTrip(air, pipeCount, route.blocks())) return Optional.empty();
-        double speed = PneumaticMath.carrierSpeed(air, pipeCount);
+        double supply = PneumaticNetwork.supplyRpm(level, network);
+        double speed = PneumaticMath.carrierSpeed(supply, network.pipeCount());
         if (speed <= 0) return Optional.empty();
 
-        data.setAir(network, PneumaticMath.afterTrip(air, route.blocks()));
         Journey journey = new Journey(route, payload.copy(), speed);
         journey.ensureCarrier(level);
         return Optional.of(journey);
