@@ -20,13 +20,18 @@ import java.util.List;
 public class BugReportGameTests {
 
     @GameTest(template = "empty")
-    public static void checkGhClassifiesAuthStates(GameTestHelper helper) {
+    public static void checkGhClassifiesAuthAndAttachSupport(GameTestHelper helper) {
+        List<List<String>> calls = new ArrayList<>();
         BugReportCli.AuthResult ready = BugReportCli.checkGh((cmd, timeout) -> {
-            if (!cmd.equals(List.of("gh", "auth", "status")))
-                helper.fail("Unexpected auth command: " + cmd);
-            return new BugReportCli.ProcessResult(0, "Logged in to github.com account test", false, null);
+            calls.add(List.copyOf(cmd));
+            if (cmd.equals(List.of("gh", "auth", "status")))
+                return new BugReportCli.ProcessResult(0, "Logged in to github.com account test", false, null);
+            if (cmd.equals(List.of("gh", "issue", "create", "--help")))
+                return new BugReportCli.ProcessResult(0, "FLAGS\n      --attach file   Attach an image", false, null);
+            return new BugReportCli.ProcessResult(1, "unexpected " + cmd, false, null);
         });
-        if (ready.state() != BugReportCli.AuthState.READY) helper.fail("Exit 0 should be READY, got " + ready);
+        if (ready.state() != BugReportCli.AuthState.READY) helper.fail("Expected READY, got " + ready);
+        if (calls.size() != 2) helper.fail("Expected auth + help checks, got " + calls);
 
         BugReportCli.AuthResult loggedOut = BugReportCli.checkGh((cmd, timeout) ->
                 new BugReportCli.ProcessResult(1, "You are not logged into any GitHub hosts.", false, null));
@@ -42,33 +47,45 @@ public class BugReportGameTests {
                 new BugReportCli.ProcessResult(-1, "", true, null));
         if (timedOut.state() != BugReportCli.AuthState.ERROR)
             helper.fail("Timeout should be ERROR, got " + timedOut);
+
+        BugReportCli.AuthResult outdated = BugReportCli.checkGh((cmd, timeout) -> {
+            if (cmd.get(1).equals("auth"))
+                return new BugReportCli.ProcessResult(0, "Logged in", false, null);
+            return new BugReportCli.ProcessResult(0, "FLAGS\n      --title string   Title", false, null);
+        });
+        if (outdated.state() != BugReportCli.AuthState.OUTDATED)
+            helper.fail("Logged-in gh without --attach should be OUTDATED, got " + outdated);
         helper.succeed();
     }
 
     @GameTest(template = "empty")
-    public static void submitUploadsScreenshotThenCreatesIssue(GameTestHelper helper) {
+    public static void submitAttachesScreenshotThenCreatesIssue(GameTestHelper helper) {
+        Path dir = null;
         Path screenshot = null;
         try {
-            screenshot = Files.createTempFile("create-pneumatics-test-shot-", ".png");
+            dir = Files.createTempDirectory("create-pneumatics-test-");
+            screenshot = dir.resolve("bug-report-test.png");
             Files.writeString(screenshot, "fake-png-data", StandardCharsets.UTF_8);
             Path shot = screenshot;
             List<List<String>> calls = new ArrayList<>();
             List<String> bodies = new ArrayList<>();
+            List<String> bodyPaths = new ArrayList<>();
             BugReportCli.ProcessRunner runner = (command, timeout) -> {
                 calls.add(List.copyOf(command));
-                if (command.size() >= 3 && command.get(0).equals("gh") && command.get(1).equals("gist")) {
-                    if (!command.contains("--desc") || !command.contains(BugReportCli.GIST_DESCRIPTION)
-                            || !command.get(command.size() - 1).equals(shot.toAbsolutePath().toString()))
-                        helper.fail("Unexpected gist command: " + command);
-                    return new BugReportCli.ProcessResult(0,
-                            "Creating gist...\nhttps://gist.github.com/testuser/abc123def456\n", false, null);
-                }
                 if (command.size() >= 2 && command.get(0).equals("gh") && command.get(1).equals("issue")) {
                     int bodyIndex = command.indexOf("--body-file");
+                    int attachIndex = command.indexOf("--attach");
                     if (bodyIndex < 0 || bodyIndex + 1 >= command.size())
                         helper.fail("Issue command missing --body-file: " + command);
+                    if (attachIndex < 0 || attachIndex + 1 >= command.size())
+                        helper.fail("Issue command missing --attach: " + command);
+                    String expectedAttach = shot.toAbsolutePath() + "#Bug report screenshot";
+                    if (!command.get(attachIndex + 1).equals(expectedAttach))
+                        helper.fail("Attach arg " + command.get(attachIndex + 1) + " != " + expectedAttach);
+                    Path bodyPath = Path.of(command.get(bodyIndex + 1));
+                    bodyPaths.add(bodyPath.toString());
                     try {
-                        bodies.add(Files.readString(Path.of(command.get(bodyIndex + 1)), StandardCharsets.UTF_8));
+                        bodies.add(Files.readString(bodyPath, StandardCharsets.UTF_8));
                     } catch (IOException e) {
                         helper.fail("Could not read issue body file: " + e);
                     }
@@ -83,27 +100,23 @@ public class BugReportGameTests {
             if (!result.success()) helper.fail("Submission should succeed, got " + result);
             if (!"https://github.com/jondreich/CreatePneumatics/issues/42".equals(result.issueUrl()))
                 helper.fail("Unexpected issue URL: " + result.issueUrl());
-            if (!"https://gist.github.com/testuser/abc123def456".equals(result.gistUrl()))
-                helper.fail("Unexpected gist URL: " + result.gistUrl());
-            if (calls.size() != 2) helper.fail("Expected gist then issue command, got " + calls);
-            if (!calls.get(0).subList(0, 4).equals(List.of("gh", "gist", "create", "--desc")))
-                helper.fail("First command should create the screenshot gist: " + calls.get(0));
-            List<String> issue = calls.get(1);
+            if (calls.size() != 1) helper.fail("Expected a single gh issue create call, got " + calls);
+            List<String> issue = calls.get(0);
             if (!issue.subList(0, 5).equals(List.of("gh", "issue", "create", "--repo", BugReportCli.REPOSITORY))
                     || !issue.contains("--title") || !issue.get(issue.indexOf("--title") + 1).equals("Crash when placing"))
                 helper.fail("Unexpected issue command: " + issue);
             if (bodies.size() != 1) helper.fail("Expected one issue body file, got " + bodies);
             String body = bodies.get(0);
-            String expectedRawUrl = "https://gist.githubusercontent.com/testuser/abc123def456/raw/"
-                    + shot.getFileName();
             if (!body.contains("It crashed") || !body.contains("Details here"))
                 helper.fail("Body missing description:\n" + body);
-            if (!body.contains("![Bug report screenshot](" + expectedRawUrl + ")"))
-                helper.fail("Body missing screenshot markdown " + expectedRawUrl + ":\n" + body);
-            if (!body.contains("Screenshot gist: https://gist.github.com/testuser/abc123def456"))
-                helper.fail("Body missing gist link:\n" + body);
+            if (!body.contains("![Bug report screenshot](./bug-report-test.png)"))
+                helper.fail("Body missing relative screenshot reference:\n" + body);
             if (!body.contains("### System Information") || !body.contains("- Mod: Create Pneumatics 0.1.0"))
                 helper.fail("Body missing system info:\n" + body);
+            if (bodyPaths.size() != 1 || !Path.of(bodyPaths.get(0)).getParent().equals(dir))
+                helper.fail("Body file should be written beside the screenshot so --attach rewrites the relative reference");
+            if (Files.exists(Path.of(bodyPaths.get(0))))
+                helper.fail("Temporary body file should be deleted after submission");
             helper.succeed();
         } catch (IOException e) {
             helper.fail("Test IO failure: " + e);
@@ -111,6 +124,11 @@ public class BugReportGameTests {
             if (screenshot != null) {
                 try {
                     Files.deleteIfExists(screenshot);
+                } catch (IOException ignored) {}
+            }
+            if (dir != null) {
+                try {
+                    Files.deleteIfExists(dir);
                 } catch (IOException ignored) {}
             }
         }
@@ -132,29 +150,29 @@ public class BugReportGameTests {
                 return new BugReportCli.ProcessResult(0,
                         "https://github.com/jondreich/CreatePneumatics/issues/7", false, null);
             }
-            return new BugReportCli.ProcessResult(1, "gist should not run", false, null);
+            return new BugReportCli.ProcessResult(1, "unexpected " + command, false, null);
         };
         BugReportCli.SubmitResult noShot = BugReportCli.submit(null, "No shot", "Description", "- OS: test", okRunner);
         if (!noShot.success()) helper.fail("No-screenshot report should still submit, got " + noShot);
-        if (calls.size() != 1 || !calls.get(0).get(1).equals("issue"))
-            helper.fail("No-screenshot report should skip gist and only create the issue: " + calls);
+        if (calls.size() != 1 || calls.get(0).contains("--attach"))
+            helper.fail("No-screenshot report should not pass --attach: " + calls);
         if (bodies.size() != 1 || !bodies.get(0).contains("_No screenshot was attached._"))
             helper.fail("Body should note the missing screenshot: " + bodies);
 
-        List<List<String>> failureCalls = new ArrayList<>();
-        BugReportCli.ProcessRunner gistFail = (command, timeout) -> {
-            failureCalls.add(List.copyOf(command));
-            return new BugReportCli.ProcessResult(1, "HTTP 403: missing gist scope", false, null);
-        };
         Path shot = null;
         try {
             shot = Files.createTempFile("create-pneumatics-test-fail-", ".png");
-            BugReportCli.SubmitResult failed = BugReportCli.submit(shot, "Title", "Desc", "Info", gistFail);
-            if (failed.success()) helper.fail("Gist failure should fail the submission");
-            if (failed.error() == null || !failed.error().contains("gist"))
-                helper.fail("Failure should mention gist: " + failed.error());
+            List<List<String>> failureCalls = new ArrayList<>();
+            BugReportCli.ProcessRunner issueFail = (command, timeout) -> {
+                failureCalls.add(List.copyOf(command));
+                return new BugReportCli.ProcessResult(1, "HTTP 403: Resource not accessible by integration", false, null);
+            };
+            BugReportCli.SubmitResult failed = BugReportCli.submit(shot, "Title", "Desc", "Info", issueFail);
+            if (failed.success()) helper.fail("Issue creation failure should fail the submission");
+            if (failed.error() == null || !failed.error().contains("gh issue create"))
+                helper.fail("Failure should mention gh issue create: " + failed.error());
             if (failureCalls.size() != 1)
-                helper.fail("Issue creation must not run after gist failure: " + failureCalls);
+                helper.fail("Expected one failed issue command, got " + failureCalls);
         } catch (IOException e) {
             helper.fail("Test IO failure: " + e);
         } finally {
@@ -176,22 +194,20 @@ public class BugReportGameTests {
         if (BugReportCli.sanitizeTitle("x".repeat(200)).length() != 120)
             helper.fail("Title should cap at 120 characters");
 
-        String gistOutput = "some warning\nhttps://gist.github.com/rob/abc123\nmore text";
-        if (!"https://gist.github.com/rob/abc123".equals(BugReportCli.extractGistUrl(gistOutput)))
-            helper.fail("Failed to parse gist URL from output");
-        if (!"https://gist.githubusercontent.com/rob/abc123/raw/My%20Shot.png"
-                .equals(BugReportCli.gistRawUrl("https://gist.github.com/rob/abc123/", "My Shot.png")))
-            helper.fail("Failed to build encoded gist raw URL: "
-                    + BugReportCli.gistRawUrl("https://gist.github.com/rob/abc123/", "My Shot.png"));
         String issueOutput = "Creating issue\nhttps://github.com/jondreich/CreatePneumatics/issues/99\nDone";
         if (!"https://github.com/jondreich/CreatePneumatics/issues/99"
                 .equals(BugReportCli.extractIssueUrl(issueOutput)))
             helper.fail("Failed to parse issue URL from output");
+        if (BugReportCli.extractIssueUrl("no url here") != null)
+            helper.fail("Non-matching output should yield null issue URL");
 
-        String body = BugReportCli.buildIssueBody("", "https://example.invalid/shot.png", null, "");
-        if (!body.contains("_No description provided._") || !body.contains("https://example.invalid/shot.png")
-                || !body.contains("- System information unavailable") || body.contains("Screenshot gist:"))
+        String body = BugReportCli.buildIssueBody("", "./shot.png", "");
+        if (!body.contains("_No description provided._") || !body.contains("![Bug report screenshot](./shot.png)")
+                || !body.contains("- System information unavailable"))
             helper.fail("Unexpected minimal issue body:\n" + body);
+        String noShotBody = BugReportCli.buildIssueBody("Details", null, "- OS: test");
+        if (!noShotBody.contains("_No screenshot was attached._") || !noShotBody.contains("- OS: test"))
+            helper.fail("Unexpected no-screenshot body:\n" + noShotBody);
         helper.succeed();
     }
 }

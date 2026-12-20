@@ -24,6 +24,7 @@ public class BugReportInstructionsScreen extends Screen {
     private static String titleKey(BugReportCli.AuthState state) {
         return switch (state) {
             case MISSING -> "create_pneumatics.bug_report.missing_title";
+            case OUTDATED -> "create_pneumatics.bug_report.outdated_title";
             case ERROR -> "create_pneumatics.bug_report.error_title";
             default -> "create_pneumatics.bug_report.not_logged_in_title";
         };
@@ -32,6 +33,7 @@ public class BugReportInstructionsScreen extends Screen {
     private static String messageKey(BugReportCli.AuthState state) {
         return switch (state) {
             case MISSING -> "create_pneumatics.bug_report.missing_message";
+            case OUTDATED -> "create_pneumatics.bug_report.outdated_message";
             case ERROR -> "create_pneumatics.bug_report.error_message";
             default -> "create_pneumatics.bug_report.not_logged_in_message";
         };
@@ -46,9 +48,12 @@ public class BugReportInstructionsScreen extends Screen {
         int y = height - 44;
         addRenderableWidget(Button.builder(Component.translatable("create_pneumatics.bug_report.retry"),
                 button -> BugReportClient.startCheck(parent)).bounds(x, y, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable(auth.state() == BugReportCli.AuthState.MISSING
-                                ? "create_pneumatics.bug_report.open_install"
-                                : "create_pneumatics.bug_report.open_guide"),
+        String openKey = switch (auth.state()) {
+            case MISSING -> "create_pneumatics.bug_report.open_install";
+            case OUTDATED -> "create_pneumatics.bug_report.open_releases";
+            default -> "create_pneumatics.bug_report.open_guide";
+        };
+        addRenderableWidget(Button.builder(Component.translatable(openKey),
                 button -> BugReportClient.openUri(guideUri)).bounds(x + buttonWidth + gap, y, buttonWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("create_pneumatics.bug_report.back"),
                 button -> onClose()).bounds(x + (buttonWidth + gap) * 2, y, buttonWidth, 20).build());

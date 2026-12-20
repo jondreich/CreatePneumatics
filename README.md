@@ -104,7 +104,7 @@ The suite covers the live supply/sqrt/congestion speed math, 16-block reference 
 
 ## Reporting bugs
 
-Pause the game and click **Report a Bug** in the pause menu. The button checks `gh auth status`; if the GitHub CLI is missing or not logged in, it opens the GitHub CLI install/login guide and shows instructions plus a Retry button. Once logged in, it closes the menu, hides the HUD, captures a clean in-game screenshot, and opens a form for a title and description. Submitting uploads the screenshot as a secret GitHub Gist and runs `gh issue create --repo jondreich/CreatePneumatics` with the description, embedded screenshot, and system information (mod/Create/Minecraft/NeoForge versions, Java, OS, GPU, window size).
+Pause the game and click **Report a Bug** in the pause menu. The button checks `gh auth status` and that the GitHub CLI supports `gh issue create --attach` (gh 2.99.0+); if the CLI is missing, not logged in, or too old, it opens the relevant GitHub CLI guide and shows instructions plus a Retry button. Once ready, it closes the menu, hides the HUD, captures a clean in-game screenshot, and opens a form for a title and description. Submitting runs `gh issue create --repo jondreich/CreatePneumatics --attach <screenshot>` with the description, attached screenshot, and system information (mod/Create/Minecraft/NeoForge versions, Java, OS, GPU, window size).
 
 ## Development
 

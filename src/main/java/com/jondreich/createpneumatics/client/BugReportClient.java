@@ -27,6 +27,7 @@ public final class BugReportClient {
 
     private static final String LOGIN_GUIDE = "https://cli.github.com/manual/gh_auth_login";
     private static final String INSTALL_GUIDE = "https://cli.github.com/";
+    private static final String RELEASES_GUIDE = "https://github.com/cli/cli/releases/latest";
 
     private static int captureTicks;
     private static Screen captureParent;
@@ -72,7 +73,11 @@ public final class BugReportClient {
                     if (auth.ready()) {
                         beginCapture(parent);
                     } else {
-                        String uri = auth.state() == BugReportCli.AuthState.MISSING ? INSTALL_GUIDE : LOGIN_GUIDE;
+                        String uri = switch (auth.state()) {
+                            case MISSING -> INSTALL_GUIDE;
+                            case OUTDATED -> RELEASES_GUIDE;
+                            default -> LOGIN_GUIDE;
+                        };
                         openUri(uri);
                         mc.setScreen(new BugReportInstructionsScreen(parent, auth, uri));
                     }
@@ -118,7 +123,7 @@ public final class BugReportClient {
                         screenshot != null && screenshot.isFile() ? screenshot.toPath() : null,
                         title, details, systemInfo, BugReportCli::runSystem), Util.ioPool())
                 .exceptionally(error -> new BugReportCli.SubmitResult(false, null,
-                        error.getMessage() == null ? error.toString() : error.getMessage(), null))
+                        error.getMessage() == null ? error.toString() : error.getMessage()))
                 .thenAccept(result -> mc.execute(() -> {
                     if (mc.screen != formScreen) return;
                     mc.setScreen(new BugReportResultScreen(parent, result));

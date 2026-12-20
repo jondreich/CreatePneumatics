@@ -1,33 +1,28 @@
 package com.jondreich.createpneumatics.client;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Runs the GitHub CLI workflows behind the pause-menu Report a Bug button. Kept free of Minecraft
- * client classes so the command construction, parsing and text formatting can be unit-tested in
- * GameTests.
+ * client classes so command construction, parsing and text formatting can be unit-tested in GameTests.
  */
 public final class BugReportCli {
     private BugReportCli() {}
 
     public static final String REPOSITORY = "jondreich/CreatePneumatics";
-    public static final String GIST_DESCRIPTION = "Create Pneumatics bug report screenshot";
 
-    private static final Pattern GIST_URL = Pattern.compile("https://gist\\.github\\.com/[^\\s/]+/[^\\s/]+");
     private static final Pattern ISSUE_URL = Pattern.compile("https://github\\.com/[^\\s/]+/[^\\s/]+/issues/\\d+");
+    private static final String ATTACH_FLAG = "--attach";
 
-    public enum AuthState { READY, NOT_LOGGED_IN, MISSING, ERROR }
+    public enum AuthState { READY, NOT_LOGGED_IN, MISSING, OUTDATED, ERROR }
 
     public record AuthResult(AuthState state, String detail) {
         public boolean ready() {
@@ -51,63 +46,76 @@ public final class BugReportCli {
         ProcessResult run(List<String> command, long timeoutSeconds);
     }
 
-    public record SubmitResult(boolean success, String issueUrl, String error, String gistUrl) {}
+    public record SubmitResult(boolean success, String issueUrl, String error) {}
 
+    /**
+     * Checks that gh is installed, logged in, and new enough to support {@code gh issue create --attach}
+     * (first-party attachment upload; added in gh 2.99.0).
+     */
     public static AuthResult checkGh(ProcessRunner runner) {
-        ProcessResult result = runner.run(List.of("gh", "auth", "status"), 20);
-        if (!result.launched()) {
-            return new AuthResult(AuthState.MISSING, result.startError());
+        ProcessResult auth = runner.run(List.of("gh", "auth", "status"), 20);
+        if (!auth.launched()) {
+            return new AuthResult(AuthState.MISSING, auth.startError());
         }
-        if (result.timedOut()) {
+        if (auth.timedOut()) {
             return new AuthResult(AuthState.ERROR, "`gh auth status` timed out");
         }
-        if (result.exitCode() == 0) {
-            return new AuthResult(AuthState.READY, result.output());
+        if (auth.exitCode() != 0) {
+            return new AuthResult(AuthState.NOT_LOGGED_IN, auth.output());
         }
-        return new AuthResult(AuthState.NOT_LOGGED_IN, result.output());
+
+        ProcessResult help = runner.run(List.of("gh", "issue", "create", "--help"), 20);
+        if (!help.launched()) {
+            return new AuthResult(AuthState.MISSING, help.startError());
+        }
+        if (help.timedOut()) {
+            return new AuthResult(AuthState.ERROR, "`gh issue create --help` timed out");
+        }
+        if (help.exitCode() != 0) {
+            return new AuthResult(AuthState.ERROR, help.output());
+        }
+        if (!help.output().contains(ATTACH_FLAG)) {
+            return new AuthResult(AuthState.OUTDATED,
+                    "This GitHub CLI does not support `gh issue create --attach`; update to gh 2.99.0 or newer.");
+        }
+        return new AuthResult(AuthState.READY, auth.output());
     }
 
     /**
-     * Uploads the screenshot as a secret gist (GitHub issue creation has no direct attachment flag in gh),
-     * embeds its raw URL in the issue body, and creates the issue with {@code gh issue create}.
+     * Creates the issue with {@code gh issue create}, using the first-party {@code --attach} flag to
+     * upload the screenshot and rewrite the body's relative image reference to the hosted asset URL.
      */
     public static SubmitResult submit(Path screenshot, String title, String description, String systemInfo,
                                       ProcessRunner runner) {
         String issueTitle = sanitizeTitle(title);
-        String gistUrl = null;
-        String screenshotUrl = null;
-
-        if (screenshot != null && Files.isRegularFile(screenshot)) {
-            ProcessResult gist = runner.run(List.of("gh", "gist", "create", "--desc", GIST_DESCRIPTION,
-                    screenshot.toAbsolutePath().toString()), 60);
-            if (!gist.ok()) {
-                return new SubmitResult(false, null,
-                        "Could not upload the screenshot with `gh gist create`: " + describeFailure(gist), null);
-            }
-            gistUrl = extractGistUrl(gist.output());
-            if (gistUrl == null) {
-                return new SubmitResult(false, null,
-                        "`gh gist create` did not return a gist URL: " + shorten(gist.output()), null);
-            }
-            screenshotUrl = gistRawUrl(gistUrl, screenshot.getFileName().toString());
-        }
+        boolean hasScreenshot = screenshot != null && Files.isRegularFile(screenshot);
 
         Path bodyFile = null;
         try {
-            bodyFile = Files.createTempFile("create-pneumatics-bug-report-", ".md");
-            Files.writeString(bodyFile, buildIssueBody(description, screenshotUrl, gistUrl, systemInfo),
+            Path bodyDir = hasScreenshot ? screenshot.toAbsolutePath().getParent() : null;
+            bodyFile = bodyDir != null
+                    ? Files.createTempFile(bodyDir, ".create-pneumatics-bug-report-", ".md")
+                    : Files.createTempFile("create-pneumatics-bug-report-", ".md");
+            String bodyReference = hasScreenshot ? "./" + screenshot.getFileName() : null;
+            Files.writeString(bodyFile, buildIssueBody(description, bodyReference, systemInfo),
                     StandardCharsets.UTF_8);
-            ProcessResult issue = runner.run(List.of("gh", "issue", "create", "--repo", REPOSITORY,
-                    "--title", issueTitle, "--body-file", bodyFile.toString()), 60);
+
+            List<String> command = new ArrayList<>(List.of("gh", "issue", "create", "--repo", REPOSITORY,
+                    "--title", issueTitle, "--body-file", bodyFile.toString()));
+            if (hasScreenshot) {
+                command.add(ATTACH_FLAG);
+                command.add(screenshot.toAbsolutePath() + "#Bug report screenshot");
+            }
+            ProcessResult issue = runner.run(command, 60);
             if (!issue.ok()) {
                 return new SubmitResult(false, null,
-                        "`gh issue create` failed: " + describeFailure(issue), gistUrl);
+                        "`gh issue create` failed: " + describeFailure(issue));
             }
             String issueUrl = extractIssueUrl(issue.output());
             if (issueUrl == null) issueUrl = issue.output().trim();
-            return new SubmitResult(true, issueUrl, null, gistUrl);
+            return new SubmitResult(true, issueUrl, null);
         } catch (IOException e) {
-            return new SubmitResult(false, null, "Could not prepare the issue body: " + e.getMessage(), gistUrl);
+            return new SubmitResult(false, null, "Could not prepare the issue body: " + e.getMessage());
         } finally {
             if (bodyFile != null) {
                 try {
@@ -117,21 +125,17 @@ public final class BugReportCli {
         }
     }
 
-    public static String buildIssueBody(String description, String screenshotRawUrl, String gistUrl,
-                                        String systemInfo) {
+    public static String buildIssueBody(String description, String screenshotReference, String systemInfo) {
         StringBuilder body = new StringBuilder();
         body.append("### Description\n\n");
         String details = description == null ? "" : description.strip();
         body.append(details.isEmpty() ? "_No description provided._" : details).append("\n\n");
 
-        if (screenshotRawUrl != null && !screenshotRawUrl.isBlank()) {
-            body.append("### Screenshot\n\n");
-            body.append("![Bug report screenshot](").append(screenshotRawUrl).append(")\n\n");
-            if (gistUrl != null && !gistUrl.isBlank()) {
-                body.append("Screenshot gist: ").append(gistUrl).append("\n\n");
-            }
+        body.append("### Screenshot\n\n");
+        if (screenshotReference != null && !screenshotReference.isBlank()) {
+            body.append("![Bug report screenshot](").append(screenshotReference).append(")\n\n");
         } else {
-            body.append("### Screenshot\n\n_No screenshot was attached._\n\n");
+            body.append("_No screenshot was attached._\n\n");
         }
 
         body.append("### System Information\n\n");
@@ -147,30 +151,9 @@ public final class BugReportCli {
         return clean.length() > 120 ? clean.substring(0, 120) : clean;
     }
 
-    public static String extractGistUrl(String output) {
-        return find(GIST_URL, output);
-    }
-
     public static String extractIssueUrl(String output) {
-        return find(ISSUE_URL, output);
-    }
-
-    public static String gistRawUrl(String gistUrl, String fileName) {
-        try {
-            URI uri = URI.create(gistUrl.trim());
-            String path = uri.getPath() == null ? "" : uri.getPath().replaceAll("^/+|/+$", "");
-            String[] parts = path.split("/");
-            if (parts.length >= 2 && !parts[0].isEmpty() && !parts[1].isEmpty()) {
-                String encodedName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
-                return "https://gist.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/raw/" + encodedName;
-            }
-        } catch (Exception ignored) {}
-        return gistUrl;
-    }
-
-    private static String find(Pattern pattern, String output) {
         if (output == null) return null;
-        Matcher matcher = pattern.matcher(output);
+        Matcher matcher = ISSUE_URL.matcher(output);
         return matcher.find() ? matcher.group() : null;
     }
 

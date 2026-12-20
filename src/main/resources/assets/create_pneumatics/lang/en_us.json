@@ -78,5 +78,8 @@
   "create_pneumatics.bug_report.result_success_message": "Thanks! Your issue was created:",
   "create_pneumatics.bug_report.result_failure_title": "Could Not Submit Bug Report",
   "create_pneumatics.bug_report.result_failure_message": "The GitHub CLI returned an error:",
-  "create_pneumatics.bug_report.close": "Close"
+  "create_pneumatics.bug_report.close": "Close",
+  "create_pneumatics.bug_report.outdated_title": "GitHub CLI Update Required",
+  "create_pneumatics.bug_report.outdated_message": "Attaching the screenshot uses `gh issue create --attach`, which needs GitHub CLI 2.99.0 or newer.\n\nUpdate it (for example `brew upgrade gh`), then click Retry. Your current `gh` is too old.",
+  "create_pneumatics.bug_report.open_releases": "Open Releases"
 }
