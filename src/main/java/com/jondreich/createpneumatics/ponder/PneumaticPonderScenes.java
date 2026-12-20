@@ -79,7 +79,8 @@ public final class PneumaticPonderScenes {
     private static BlockState terminal(Direction facing) {
         return ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, facing)
-                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH);
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH)
+                .setValue(PneumaticTerminalBlock.CONNECTED, true);
     }
 
     /** Ponder places blocks without neighbour updates, so open the Packager port by hand. */

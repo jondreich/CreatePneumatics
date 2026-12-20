@@ -71,13 +71,14 @@ public class PneumaticCompressorBlock extends DirectionalKineticBlock implements
 
     /**
      * Whether a compressor whose cylinder points along {@code facing} can couple onto {@code terminal}: it must
-     * be a terminal and the touched face must be neither its door nor its pipe side.
+     * be a terminal and the touched face must be neither its door nor the side its pipe is attached on.
      */
     public static boolean canConnect(Direction facing, BlockState terminal) {
         if (!(terminal.getBlock() instanceof PneumaticTerminalBlock)) return false;
         Direction side = facing.getOpposite();
         return side != terminal.getValue(PneumaticTerminalBlock.FRONT)
-                && side != terminal.getValue(PneumaticTerminalBlock.FACING);
+                && !(terminal.getValue(PneumaticTerminalBlock.CONNECTED)
+                        && side == terminal.getValue(PneumaticTerminalBlock.FACING));
     }
 
     public static boolean isConnectedAt(BlockGetter level, BlockPos pos, BlockState state) {

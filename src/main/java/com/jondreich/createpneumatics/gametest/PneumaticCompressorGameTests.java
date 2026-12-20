@@ -86,20 +86,24 @@ public class PneumaticCompressorGameTests {
         });
     }
 
-    /** Compressors couple onto a terminal's top, bottom and free sides, but not its door or pipe side. */
+    /** Compressors couple onto a terminal's top, bottom and free sides, but not its door or attached pipe side. */
     @GameTest(template = "empty_7x3x3")
     public static void compressorCouplesOntoTerminalFaces(GameTestHelper helper) {
         BlockPos terminal = new BlockPos(3, 1, 1);
+        helper.setBlock(terminal.east(), xPipe());
         helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
-                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH)
+                .setValue(PneumaticTerminalBlock.CONNECTED, true));
 
         for (Direction side : Direction.values()) {
+            if (side == Direction.EAST) continue;
             BlockPos pos = terminal.relative(side);
             CompressorRigs.place(helper, pos, side.getOpposite(), true);
         }
 
         for (Direction side : Direction.values()) {
+            if (side == Direction.EAST) continue;
             BlockPos pos = terminal.relative(side);
             boolean expected = side != Direction.SOUTH && side != Direction.EAST;
             boolean connected = helper.getBlockState(pos).getValue(PneumaticCompressorBlock.CONNECTED);
@@ -107,6 +111,13 @@ public class PneumaticCompressorGameTests {
                 helper.fail("Compressor on the terminal's " + side + " side should "
                         + (expected ? "" : "not ") + "couple onto it", pos);
         }
+
+        // The pipe side only blocks coupling while a pipe is attached there.
+        BlockState attached = helper.getBlockState(terminal);
+        if (PneumaticCompressorBlock.canConnect(Direction.WEST, attached))
+            helper.fail("A compressor should not couple onto the attached pipe side");
+        if (!PneumaticCompressorBlock.canConnect(Direction.WEST, attached.setValue(PneumaticTerminalBlock.CONNECTED, false)))
+            helper.fail("With no pipe attached, the pipe side should be free for a compressor");
         helper.succeed();
     }
 

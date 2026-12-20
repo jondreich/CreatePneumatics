@@ -37,7 +37,8 @@
     },
     {
       "when": {
-        "facing": "north"
+        "facing": "north",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_side"
@@ -45,7 +46,8 @@
     },
     {
       "when": {
-        "facing": "east"
+        "facing": "east",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
@@ -54,7 +56,8 @@
     },
     {
       "when": {
-        "facing": "south"
+        "facing": "south",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
@@ -63,7 +66,8 @@
     },
     {
       "when": {
-        "facing": "west"
+        "facing": "west",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_side",
@@ -72,7 +76,8 @@
     },
     {
       "when": {
-        "facing": "up"
+        "facing": "up",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_up"
@@ -80,7 +85,8 @@
     },
     {
       "when": {
-        "facing": "down"
+        "facing": "down",
+        "connected": "true"
       },
       "apply": {
         "model": "create_pneumatics:block/pneumatic_terminal/collar_down"

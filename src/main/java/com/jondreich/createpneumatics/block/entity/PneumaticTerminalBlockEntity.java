@@ -153,8 +153,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         openDoor();
 
         BlockState state = getBlockState();
-        Direction pipeSide = state.hasProperty(PneumaticTerminalBlock.FACING)
-                ? state.getValue(PneumaticTerminalBlock.FACING) : null;
+        Direction pipeSide = PneumaticTerminalBlock.pipeSide(serverLevel, worldPosition);
 
         List<IItemHandler> packagers = new ArrayList<>();
         List<IItemHandler> others = new ArrayList<>();
@@ -214,6 +213,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         }
         if (!(level instanceof ServerLevel serverLevel)) return;
 
+        syncPipeAttachment(serverLevel);
         tickJourneys(serverLevel);
 
         if (++transferCounter >= PneumaticConstants.TRANSFER_INTERVAL_TICKS) {
@@ -232,6 +232,16 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             lastSyncedJourneyCount = active;
             sendData();
         }
+    }
+
+    /** Terminals placed without neighbour updates (older worlds, structures) settle their pipe attachment here. */
+    private void syncPipeAttachment(ServerLevel serverLevel) {
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof PneumaticTerminalBlock)) return;
+        boolean piped = PneumaticTerminalBlock.pipeSide(serverLevel, worldPosition) != null;
+        if (piped == state.getValue(PneumaticTerminalBlock.CONNECTED)) return;
+        BlockState settled = PneumaticTerminalBlock.withPipe(state, serverLevel, worldPosition);
+        if (settled != state) serverLevel.setBlock(worldPosition, settled, Block.UPDATE_ALL);
     }
 
     private void tickJourneys(ServerLevel serverLevel) {
@@ -255,7 +265,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     private void tryPull(ServerLevel serverLevel) {
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof PneumaticTerminalBlock)) return;
-        Direction facing = state.getValue(PneumaticTerminalBlock.FACING);
+        Direction facing = PneumaticTerminalBlock.pipeSide(serverLevel, worldPosition);
 
         for (Direction side : Direction.values()) {
             if (side == facing) continue;

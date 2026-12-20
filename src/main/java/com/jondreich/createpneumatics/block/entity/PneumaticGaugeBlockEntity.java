@@ -117,7 +117,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
         return back ? Travel.BACK : Travel.NONE;
     }
 
-    /** The terminals attached to a run's glass pipes, with where each attaches along {@code axis}. */
+    /** The terminals attached to a run's glass pipes (each through its pipe side), with where each attaches along {@code axis}. */
     public static List<Endpoint> endpointsOf(ServerLevel level, PneumaticNetwork.Network network,
                                              Direction.Axis axis) {
         List<Endpoint> endpoints = new ArrayList<>();
@@ -126,7 +126,7 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
             for (Direction side : Direction.values()) {
                 BlockPos neighbour = pipe.relative(side);
                 if (!level.isLoaded(neighbour)) continue;
-                if (!(level.getBlockState(neighbour).getBlock() instanceof PneumaticTerminalBlock)) continue;
+                if (!PneumaticTerminalBlock.attachesOn(level, neighbour, side.getOpposite())) continue;
                 endpoints.add(new Endpoint(axis.choose(pipe.getX(), pipe.getY(), pipe.getZ()),
                         PneumaticCompressorBlockEntity.flowAt(level, neighbour)));
             }

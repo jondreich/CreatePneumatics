@@ -4,6 +4,7 @@ import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
@@ -13,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +32,9 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Placement, wrench and Packager pairing of the upright teller-cabinet terminal. */
+import java.util.List;
+
+/** Placement, pipe attachment, wrench and Packager pairing of the upright teller-cabinet terminal. */
 @GameTestHolder(CreatePneumatics.MODID)
 @PrefixGameTestTemplate(false)
 public class PneumaticTerminalGameTests {
@@ -197,6 +201,75 @@ public class PneumaticTerminalGameTests {
                 helper.fail("No item handler on side " + side, terminal);
         }
         helper.succeed();
+    }
+
+    /**
+     * A terminal shows no collar until a pipe is placed beside it, then attaches to that one pipe only: a second
+     * pipe is ignored until the first is removed, and a pipe on the door side moves the door.
+     */
+    @GameTest(template = "empty_7x3x3")
+    public static void terminalAttachesToOnePipe(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(3, 1, 1);
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+        expectAttached(helper, terminal, null, Direction.SOUTH);
+
+        placePipe(helper, terminal.east(), Direction.Axis.X);
+        expectAttached(helper, terminal, Direction.EAST, Direction.SOUTH);
+        placePipe(helper, terminal.west(), Direction.Axis.X);
+        expectAttached(helper, terminal, Direction.EAST, Direction.SOUTH);
+        BlockPos abs = helper.absolutePos(terminal);
+        if (!PneumaticNetwork.pipesAdjacentTo(helper.getLevel(), abs).equals(List.of(abs.east())))
+            helper.fail("Only the attached pipe should count", terminal);
+
+        helper.setBlock(terminal.east(), Blocks.AIR);
+        expectAttached(helper, terminal, Direction.WEST, Direction.SOUTH);
+        helper.setBlock(terminal.west(), Blocks.AIR);
+        expectAttached(helper, terminal, null, Direction.SOUTH);
+
+        placePipe(helper, terminal.south(), Direction.Axis.Z);
+        expectAttached(helper, terminal, Direction.SOUTH, Direction.WEST);
+        helper.succeed();
+    }
+
+    /** A terminal touching a run on a side it is not attached through is not a destination on that run. */
+    @GameTest(template = "empty_7x3x3")
+    public static void routesOnlyReachAttachedTerminals(GameTestHelper helper) {
+        BlockPos source = new BlockPos(1, 1, 1);
+        placePipe(helper, new BlockPos(2, 1, 1), Direction.Axis.X);
+        placePipe(helper, new BlockPos(3, 1, 1), Direction.Axis.X);
+        helper.setBlock(source, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
+
+        // The other terminal sits beside the run but is attached to its own pipe to the east.
+        BlockPos other = new BlockPos(3, 1, 2);
+        placePipe(helper, other.east(), Direction.Axis.X);
+        helper.setBlock(other, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+
+        ServerLevel level = helper.getLevel();
+        BlockPos sourceAbs = helper.absolutePos(source);
+        BlockPos otherAbs = helper.absolutePos(other);
+        if (PneumaticNetwork.findRoute(level, sourceAbs, otherAbs::equals).isPresent())
+            helper.fail("A terminal attached elsewhere should not be reachable", other);
+
+        // Removing its pipe lets it attach to the run instead.
+        helper.setBlock(other.east(), Blocks.AIR);
+        expectAttached(helper, other, Direction.NORTH, Direction.SOUTH);
+        if (PneumaticNetwork.findRoute(level, sourceAbs, otherAbs::equals).isEmpty())
+            helper.fail("The terminal should be reachable once attached to the run", other);
+        helper.succeed();
+    }
+
+    private static void expectAttached(GameTestHelper helper, BlockPos pos, Direction pipe, Direction front) {
+        BlockState state = helper.getBlockState(pos);
+        boolean connected = state.getValue(PneumaticTerminalBlock.CONNECTED);
+        if (pipe == null ? connected : !connected || state.getValue(PneumaticTerminalBlock.FACING) != pipe)
+            helper.fail("Expected pipe " + pipe + ", got " + (connected ? state.getValue(PneumaticTerminalBlock.FACING) : "none"), pos);
+        if (state.getValue(PneumaticTerminalBlock.FRONT) != front)
+            helper.fail("Expected door " + front + ", got " + state.getValue(PneumaticTerminalBlock.FRONT), pos);
     }
 
     private static void placePipe(GameTestHelper helper, BlockPos pos, Direction.Axis axis) {

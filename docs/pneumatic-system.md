@@ -6,7 +6,7 @@ This document describes how the Create Pneumatics package-transport system works
 
 A connected run of straight brass pipes is a **run** (a network). Each run has exactly one scalar `AIR` value stored in the level's `SavedData`. There are no per-pipe pressure counters and no fluid-style simulation inside the pipes.
 
-A run is made of tube cells: glass pipe segments and inline gauges. Compressors and terminals attach by adjacency and are not part of the graph. Terminals use any adjacent glass pipe cell and look up that pipe's run. A compressor never touches pipes: it couples onto the terminal its cylinder (`facing`, any of the 6 directions) points at, provided the touched face is neither the terminal's door (`front`) nor its pipe side (`facing`), and feeds that terminal's run. Pipe segments are a single straight brass glass block and, like gauges, only join other tube cells along their `AXIS` (there are no corner turns or side branches). A gauge counts towards its run's pipe count and capacity, and routes pass through it. Only Create packages (`PackageItem`) can enter the pneumatic system.
+A run is made of tube cells: glass pipe segments and inline gauges. Compressors and terminals attach by adjacency and are not part of the graph. A terminal attaches to one adjacent glass pipe cell at a time, on its `facing` side, and looks up that pipe's run; `connected` is set while that pipe is there and shows the collar. Other adjacent pipes are ignored until the attached one is removed, then the terminal attaches to the next adjacent pipe, moving its door off that side if needed. A compressor never touches pipes: it couples onto the terminal its cylinder (`facing`, any of the 6 directions) points at, provided the touched face is neither the terminal's door (`front`) nor the side its pipe is attached on (`facing` while `connected`), and feeds that terminal's run. Pipe segments are a single straight brass glass block and, like gauges, only join other tube cells along their `AXIS` (there are no corner turns or side branches). A gauge counts towards its run's pipe count and capacity, and routes pass through it. Only Create packages (`PackageItem`) can enter the pneumatic system.
 
 ### Constants and formulas
 
@@ -59,8 +59,8 @@ With `p = pipeCount`:
 
 `PneumaticNetwork.findRoute(level, sourceDevice, destinationTest)` performs an axis-aware breadth-first search:
 
-1. Seed the queue with every pipe cell adjacent to the source device (terminals attach to any side of a tube; the route excludes device blocks).
-2. For each pipe cell, inspect all adjacent non-pipe blocks (excluding the source device, since terminals attach to any side of a tube cell) and test them with `destinationTest`.
+1. Seed the queue with the pipe cell the source terminal is attached to (the route excludes device blocks).
+2. For each pipe cell, inspect the adjacent terminals attached to that cell through their pipe side (excluding the source device) and test them with `destinationTest`.
 3. Expand through straight pipe segments only when both segments share the travel axis; unloaded positions are skipped.
 4. Reconstruct the pipe path from source-adjacent pipe to destination-adjacent pipe; `route.blocks()` is the number of pipe cells.
 

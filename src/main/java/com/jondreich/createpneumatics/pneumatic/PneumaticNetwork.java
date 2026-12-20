@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics.pneumatic;
 
+import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,8 +23,8 @@ import java.util.function.Predicate;
  * Connected component of pressurized tubes ("a run") plus route finding for carriers.
  *
  * <p>A run is made of tube cells: our straight brass glass pipe ({@code pressurized_fluid_pipe}) and the
- * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals attach to an
- * adjacent glass pipe and compressors couple onto terminals; neither is part of the graph itself.
+ * inline pneumatic gauge. Each joins other tube cells only along its axis. Terminals attach to one
+ * adjacent glass pipe, the one on their pipe side, and compressors couple onto terminals; neither is part of the graph itself.
  */
 public final class PneumaticNetwork {
     private PneumaticNetwork() {}
@@ -107,19 +108,15 @@ public final class PneumaticNetwork {
         return new Network(pipes.get(0).immutable(), List.copyOf(pipes));
     }
 
-    /** Pipe blocks adjacent to a device position (terminals attach to any side of a pipe). */
+    /** The pipe a terminal is attached to (at most one, on its pipe side), as a list. */
     public static List<BlockPos> pipesAdjacentTo(ServerLevel level, BlockPos devicePos) {
-        List<BlockPos> result = new ArrayList<>();
-        for (Direction direction : Direction.values()) {
-            BlockPos neighbor = devicePos.relative(direction);
-            if (!level.isLoaded(neighbor)) continue;
-            if (!isPipe(level.getBlockState(neighbor))) continue;
-            result.add(neighbor.immutable());
-        }
-        return result;
+        Direction side = PneumaticTerminalBlock.pipeSide(level, devicePos);
+        if (side == null) return List.of();
+        BlockPos pipe = devicePos.relative(side);
+        return level.isLoaded(pipe) ? List.of(pipe.immutable()) : List.of();
     }
 
-    /** True when the position touches at least one of our pipes. */
+    /** True when the terminal at the position is attached to a pipe. */
     public static boolean touchesPipe(ServerLevel level, BlockPos devicePos) {
         return !pipesAdjacentTo(level, devicePos).isEmpty();
     }
@@ -148,13 +145,14 @@ public final class PneumaticNetwork {
             BlockPos pos = queue.poll();
             explored++;
 
-            // Check machines adjacent to this pipe cell (attached to any side).
+            // Check terminals attached to this pipe cell (each attaches through its pipe side only).
             BlockState state = level.getBlockState(pos);
             for (Direction direction : Direction.values()) {
                 BlockPos neighbor = pos.relative(direction);
                 if (!level.isLoaded(neighbor)) continue;
                 if (isTube(level, neighbor)) continue;
                 if (neighbor.equals(sourceDevice)) continue;
+                if (!PneumaticTerminalBlock.attachesOn(level, neighbor, direction.getOpposite())) continue;
                 if (!destinationTest.test(neighbor)) continue;
                 List<BlockPos> path = new ArrayList<>();
                 BlockPos cursor = pos;

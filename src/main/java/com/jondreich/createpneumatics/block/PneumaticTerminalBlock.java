@@ -41,13 +41,15 @@ import java.util.Map;
  * Player-facing endpoint for a pressurized tube run, shaped as an upright brass teller cabinet.
  * Buffers Create packages and sends them to a terminal whose address filter matches; right-click
  * with an address filter to configure, with a package to insert, or empty-handed/shift to extract.
- * {@code facing} points from the terminal towards its pipe (any face but the door); {@code front}
- * is the horizontal side the door is on; {@code port_<dir>} is set where an adjacent Packager's
+ * A terminal attaches to one pipe at a time: {@code facing} points towards it (any face but the door)
+ * and {@code connected} is set while a pipe is there, which shows the collar; other adjacent pipes are
+ * ignored until the attached one is removed. {@code front} is the horizontal side the door is on; {@code port_<dir>} is set where an adjacent Packager's
  * hatch points at the terminal. Compressors couple onto any other face; the door avoids them.
  */
 public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTerminalBlockEntity>, IWrenchable {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final DirectionProperty FRONT = DirectionProperty.create("front", Direction.Plane.HORIZONTAL);
+    public static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
     public static final Map<Direction, BooleanProperty> PORTS = new EnumMap<>(Direction.class);
     static {
         for (Direction direction : Direction.values()) {
@@ -57,14 +59,15 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
 
     public PneumaticTerminalBlock(Properties properties) {
         super(properties);
-        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FRONT, Direction.SOUTH);
+        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FRONT, Direction.SOUTH)
+                .setValue(CONNECTED, false);
         for (BooleanProperty port : PORTS.values()) state = state.setValue(port, false);
         registerDefaultState(state);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, FRONT);
+        builder.add(FACING, FRONT, CONNECTED);
         PORTS.values().forEach(builder::add);
         super.createBlockStateDefinition(builder);
     }
@@ -101,6 +104,34 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                 && neighbor.getValue(PackagerBlock.FACING) == side.getOpposite();
     }
 
+    /** The side the terminal's pipe is attached on, or {@code null} while no pipe is there. */
+    public static Direction pipeSide(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PneumaticTerminalBlock)) return null;
+        Direction facing = state.getValue(FACING);
+        return PneumaticNetwork.isPipe(level.getBlockState(pos.relative(facing))) ? facing : null;
+    }
+
+    /** Whether the terminal at {@code pos} is attached to the pipe on its {@code side}. */
+    public static boolean attachesOn(BlockGetter level, BlockPos pos, Direction side) {
+        return pipeSide(level, pos) == side;
+    }
+
+    /**
+     * Keeps the single pipe attachment up to date: the current pipe while it stays, otherwise the first adjacent
+     * pipe (moving the door off that side), otherwise none.
+     */
+    public static BlockState withPipe(BlockState state, BlockGetter level, BlockPos pos) {
+        Direction facing = state.getValue(FACING);
+        if (PneumaticNetwork.isPipe(level.getBlockState(pos.relative(facing)))) return state.setValue(CONNECTED, true);
+        for (Direction side : Direction.values()) {
+            if (!PneumaticNetwork.isPipe(level.getBlockState(pos.relative(side)))) continue;
+            return state.setValue(FACING, side).setValue(CONNECTED, true)
+                    .setValue(FRONT, doorSide(level, pos, side, state.getValue(FRONT)));
+        }
+        return state.setValue(CONNECTED, false);
+    }
+
     private static BlockState withPorts(BlockState state, BlockGetter level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             state = state.setValue(PORTS.get(side), isPackagerHatchFacing(level.getBlockState(pos.relative(side)), side));
@@ -111,7 +142,8 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        return state.setValue(PORTS.get(direction), isPackagerHatchFacing(neighborState, direction));
+        state = state.setValue(PORTS.get(direction), isPackagerHatchFacing(neighborState, direction));
+        return withPipe(state, level, pos);
     }
 
     @Override
@@ -119,9 +151,10 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         Direction front = state.getValue(FRONT);
+        Direction pipe = pipeSide(level, pos);
         for (int i = 0; i < 4; i++) {
             front = front.getClockWise();
-            if (front != state.getValue(FACING) && !hasCompressorOn(level, pos, front)) break;
+            if (front != pipe && !hasCompressorOn(level, pos, front)) break;
         }
         if (!level.isClientSide) {
             level.setBlock(pos, state.setValue(FRONT, front), Block.UPDATE_ALL);
@@ -157,9 +190,11 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                 }
             }
         }
-        // With no pipe yet, expect it behind the cabinet.
+        // With no pipe yet, the first one placed next to it attaches (see withPipe).
+        boolean connected = pipe != null;
         if (pipe == null) pipe = towardsPlayer.getOpposite();
-        BlockState state = defaultBlockState().setValue(FACING, pipe).setValue(FRONT, doorSide(level, pos, pipe, towardsPlayer));
+        Direction front = connected ? doorSide(level, pos, pipe, towardsPlayer) : doorSide(level, pos, null, towardsPlayer);
+        BlockState state = defaultBlockState().setValue(FACING, pipe).setValue(FRONT, front).setValue(CONNECTED, connected);
         return withPorts(state, level, pos);
     }
 
