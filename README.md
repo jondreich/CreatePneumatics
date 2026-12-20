@@ -93,7 +93,7 @@ Run the headless GameTest suite (starts the NeoForge GameTest server and checks 
 bash scripts/run-gametests.sh
 ```
 
-The suite covers pressure math, network scanning/routing, compressor fill, terminal coupling and air-intake requirement, one-way push/suck flow, gauge travel direction, Create Packager to Terminal to Terminal to Packager delivery, address routing, terminal interaction, placement, wrenching and Packager pairing, and recipe loading, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge pointer, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
+The suite covers pressure math, network scanning/routing, compressor fill, RPM-held pressure and bleed, terminal coupling and air-intake requirement, one-way push/suck flow, gauge travel direction, Create Packager to Terminal to Terminal to Packager delivery, address routing, terminal interaction, placement, single-pipe attachment, wrenching and Packager pairing, and recipe loading, and straight brass pipe behavior. Headless tests do not verify rendered visuals (gauge pointer, pipe rims, package visual); use `./gradlew runClient` for those. See [docs/pneumatic-system.md](docs/pneumatic-system.md) for deeper design and balance details.
 
 ## Development
 
