@@ -268,6 +268,34 @@ public class PneumaticStationGameTests {
         });
     }
 
+    /**
+     * A package waiting in the pipe turns around when terminal A's compressor reverses: A now sucks, so the
+     * package goes back to A and into the chest beside it, never reaching B.
+     */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
+    public static void packageTurnsBackWhenCompressorReverses(GameTestHelper helper) {
+        BlockPos chestA = new BlockPos(0, 1, 1);
+        helper.setBlock(chestA, Blocks.CHEST);
+        helper.setBlock(UNDER_STATION, Blocks.STONE);
+        PneumaticStationBlockEntity station = buildRun(helper, Direction.DOWN);
+        setFilter(station, "Depot");
+        station.setHeld(box("Depot"));
+        send(helper, box("Home"));
+        PneumaticTerminalBlockEntity terminal = helper.getBlockEntity(TERMINAL_A);
+
+        helper.runAfterDelay(60, () -> {
+            if (terminal.journeysInFlight() != 1)
+                helper.fail("The Home package should be waiting in the pipe before the reversal", TERMINAL_A);
+            CompressorRigs.drive(helper, TERMINAL_A.above().east(), Direction.WEST, -64);
+            helper.succeedWhen(() -> {
+                if (packagesIn(helper, CHEST_B, "Home") != 0)
+                    helper.fail("The Home package kept going to terminal B after the flow reversed", CHEST_B);
+                if (packagesIn(helper, chestA, "Home") != 1)
+                    helper.fail("The Home package has not come back to terminal A", chestA);
+            });
+        });
+    }
+
     @GameTest(template = "empty_7x3x3")
     public static void stationCountsAsTwoPipes(GameTestHelper helper) {
         buildRun(helper, Direction.DOWN);

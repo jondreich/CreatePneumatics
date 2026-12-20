@@ -50,6 +50,8 @@ public final class PneumaticTransport {
 
     /** The closest two packages in a run get, in blocks between their centres. */
     public static final double SPACING = 1.0;
+    /** How often, in ticks, a package checks which way its run's air goes. */
+    private static final int HEADING_INTERVAL_TICKS = 5;
     /** How far short of a clogged station's centre a package waits: just outside its body. */
     private static final double STATION_STOP = 0.75;
 
@@ -142,8 +144,10 @@ public final class PneumaticTransport {
 
     /** One package in flight. Owned (and ticked) by the sending block entity. */
     public static final class Journey {
-        private final List<BlockPos> pipes;
-        private final BlockPos destination;
+        private List<BlockPos> pipes;
+        private BlockPos destination;
+        /** Set while neither way along the run is open; the package waits in place until one is. */
+        private transient boolean stalled;
         private ItemStack payload;
         /** Current live speed, updated each tick from supply, tube length and packages in the run's tubes. */
         private double speedBlocksPerSecond;
@@ -273,6 +277,10 @@ public final class PneumaticTransport {
                 if (carrier == null) return false;
             }
 
+            // Compressors can change direction mid-flight: follow the air the way it goes now.
+            if (level.getGameTime() % HEADING_INTERVAL_TICKS == 0) followFlow(level);
+            if (stalled) return false;
+
             double next = Math.min(progressBlocks + speedBlocksPerSecond / 20.0, stopLimit(level));
             if (next > progressBlocks) progressBlocks = next;
 
@@ -289,6 +297,18 @@ public final class PneumaticTransport {
             carrier.setDeltaMovement(Vec3.ZERO);
             carrier.setPos(pos.x, pos.y, pos.z);
             return false;
+        }
+
+        /** Checks which way the run's air goes now, and turns the package around or holds it to match. */
+        private void followFlow(ServerLevel level) {
+            PneumaticHeading.Decision decision =
+                    PneumaticHeading.decide(level, pipes, destination, currentPosition(), payload);
+            stalled = decision instanceof PneumaticHeading.Stop;
+            if (decision instanceof PneumaticHeading.TurnAround turn) {
+                pipes = new ArrayList<>(turn.route().pipes());
+                destination = turn.route().destination().immutable();
+                progressBlocks = turn.progress();
+            }
         }
 
         /**
