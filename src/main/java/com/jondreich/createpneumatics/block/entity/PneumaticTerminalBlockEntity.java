@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics.block.entity;
 
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
+import com.jondreich.createpneumatics.menu.PneumaticTerminalMenu;
 import com.jondreich.createpneumatics.pneumatic.CarrierReceiver;
 import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
@@ -13,6 +14,7 @@ import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packager.PackagerItemHandler;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.animatedContainer.AnimatedContainerBehaviour;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +22,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -42,7 +48,7 @@ import java.util.Optional;
  * onto terminals: see {@link PneumaticCompressorBlockEntity.Flow}.
  */
 public class PneumaticTerminalBlockEntity extends SmartBlockEntity
-        implements CarrierReceiver, IHaveGoggleInformation {
+        implements CarrierReceiver, IHaveGoggleInformation, MenuProvider {
     private final ItemStackHandler inventory = new ItemStackHandler(PneumaticConstants.TERMINAL_SLOTS) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
@@ -76,6 +82,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     private static final float DOOR_OPEN_DEGREES = 100;
     /** Client-only: ticks left in the current door cycle. */
     private int doorTicks;
+    private AnimatedContainerBehaviour<PneumaticTerminalMenu> openTracker;
 
     public PneumaticTerminalBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -83,6 +90,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
 
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+        behaviours.add(openTracker = new AnimatedContainerBehaviour<>(this, PneumaticTerminalMenu.class));
     }
 
     public ItemStackHandler getItemHandler(Direction side) {
@@ -199,6 +207,8 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     public void tick() {
         super.tick();
         if (level != null && level.isClientSide) {
+            if (openTracker != null && openTracker.openCount > 0)
+                doorTicks = Math.max(doorTicks, DOOR_CYCLE - 5);
             if (doorTicks > 0) doorTicks--;
             return;
         }
@@ -387,6 +397,16 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         if (flow.pushes()) return "Sending (pushed)";
         if (flow.sucks()) return "Receiving (suction)";
         return "Passive";
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block." + com.jondreich.createpneumatics.CreatePneumatics.MODID + ".pneumatic_terminal");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new PneumaticTerminalMenu(containerId, playerInventory, this);
     }
 
     @Override

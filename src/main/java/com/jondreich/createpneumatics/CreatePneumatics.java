@@ -3,12 +3,15 @@ package com.jondreich.createpneumatics;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
+import com.jondreich.createpneumatics.network.PneumaticTerminalConfigurationPacket;
 import com.jondreich.createpneumatics.registry.ModCreativeTabs;
+import com.jondreich.createpneumatics.registry.ModMenus;
 import com.jondreich.createpneumatics.registry.ModItems;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
@@ -27,6 +30,15 @@ public class CreatePneumatics {
         ModEntities.register(modEventBus);
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
+        ModMenus.register(modEventBus);
+        modEventBus.addListener(CreatePneumatics::registerPayloads);
         LOGGER.info("Create Pneumatics initialized");
+    }
+
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(
+                PneumaticTerminalConfigurationPacket.TYPE,
+                PneumaticTerminalConfigurationPacket.STREAM_CODEC,
+                PneumaticTerminalConfigurationPacket::handle);
     }
 }

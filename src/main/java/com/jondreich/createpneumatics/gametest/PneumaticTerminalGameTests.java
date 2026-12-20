@@ -160,6 +160,30 @@ public class PneumaticTerminalGameTests {
         helper.succeed();
     }
 
+    /** The single door slot is a real inventory: a comparator reads 0 empty and 15 occupied. */
+    @GameTest(template = "empty")
+    public static void terminalComparatorReadsDoorSlot(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(1, 1, 1);
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH));
+        PneumaticTerminalBlockEntity be = helper.getBlockEntity(terminal);
+        BlockState state = helper.getBlockState(terminal);
+        if (!state.hasAnalogOutputSignal())
+            helper.fail("Terminal should expose an analog output for comparators", terminal);
+        if (state.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(terminal)) != 0)
+            helper.fail("Empty terminal should output comparator signal 0", terminal);
+
+        be.getItemHandler(null).setStackInSlot(0, PackageStyles.getDefaultBox());
+        int occupied = state.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(terminal));
+        if (occupied != 15)
+            helper.fail("Occupied single door slot should output comparator signal 15, got " + occupied, terminal);
+
+        be.getItemHandler(null).setStackInSlot(0, ItemStack.EMPTY);
+        if (state.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(terminal)) != 0)
+            helper.fail("Comparator signal should return to 0 after the door slot is emptied", terminal);
+        helper.succeed();
+    }
+
     /** The item handler is hidden from sideless lookups but offered on every side. */
     @GameTest(template = "empty_7x3x3")
     public static void terminalHidesSidelessItemHandler(GameTestHelper helper) {

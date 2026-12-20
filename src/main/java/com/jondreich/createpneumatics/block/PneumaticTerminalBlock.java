@@ -189,11 +189,11 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
         // Let the wrench item handle turning the door and picking the terminal up.
         if (AllItems.WRENCH.isIn(stack)) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if (stack.isEmpty()
-                || !(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
+        if (!(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
+        // Sneak-use remains a quick hand extract from the single door slot.
         if (player.isShiftKeyDown()) {
             if (level.isClientSide) return ItemInteractionResult.SUCCESS;
             return extractFirst(terminal, player)
@@ -201,6 +201,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
+        // Legacy quick shortcuts: a Package Filter still sets the address; a package still inserts.
         if (stack.getItem() instanceof PackageFilterItem) {
             if (!level.isClientSide) {
                 String address = PackageItem.getAddress(stack);
@@ -224,7 +225,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
             return ItemInteractionResult.SUCCESS;
         }
 
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return openTerminal(level, pos, player);
     }
 
     @Override
@@ -233,8 +234,20 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
         if (!(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) {
             return InteractionResult.PASS;
         }
-        if (level.isClientSide) return InteractionResult.SUCCESS;
-        return extractFirst(terminal, player) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        if (player.isShiftKeyDown()) {
+            if (level.isClientSide) return InteractionResult.SUCCESS;
+            return extractFirst(terminal, player) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        }
+        return openTerminal(level, pos, player).result();
+    }
+
+    private static ItemInteractionResult openTerminal(Level level, BlockPos pos, Player player) {
+        if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+        if (level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal) {
+            player.openMenu(terminal, pos);
+            return ItemInteractionResult.SUCCESS;
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /** Moves the first non-empty buffer stack into the player's inventory (or drops it if full). */
@@ -251,6 +264,17 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
             return true;
         }
         return false;
+    }
+
+    @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity terminal)) return 0;
+        return ItemHandlerHelper.calcRedstoneFromInventory(terminal.getItemHandler(null));
     }
 
     @Override

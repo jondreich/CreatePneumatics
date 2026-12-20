@@ -531,7 +531,7 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(destPos))
-                .text("Terminals accept any address by default; use a Package Filter to restrict them");
+                .text("Terminals accept any address by default; edit the address field on the terminal screen to restrict them");
         scene.idle(90);
 
         openDoor(scene, sourcePos);
@@ -573,7 +573,7 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(sourcePos))
-                .text("Terminals buffer up to nine packages and dispatch them as pressure allows");
+                .text("Each terminal's single door slot holds one package until it is dispatched");
         scene.idle(85);
 
         scene.markAsFinished();

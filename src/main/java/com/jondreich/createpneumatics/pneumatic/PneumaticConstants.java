@@ -80,6 +80,6 @@ public final class PneumaticConstants {
 
     // ---- Terminal defaults ------------------------------------------------------------------
 
-    /** Number of item slots in a Pneumatic Terminal's buffer. */
-    public static final int TERMINAL_SLOTS = 9;
+    /** Number of package slots in a Pneumatic Terminal's single-door buffer. */
+    public static final int TERMINAL_SLOTS = 1;
 }
