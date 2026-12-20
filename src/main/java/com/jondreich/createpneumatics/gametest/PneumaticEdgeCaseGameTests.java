@@ -231,8 +231,6 @@ public class PneumaticEdgeCaseGameTests {
                 helper.fail("Gauge reads " + gaugeBe.getAirPerBlock() + " air/block, expected " + expectedAir, gauge);
             if (Math.abs(gaugeBe.getCarrierSpeed() - expectedSpeed) > 0.05)
                 helper.fail("Gauge reads " + gaugeBe.getCarrierSpeed() + " blocks/s, expected " + expectedSpeed, gauge);
-            if (gaugeBe.getStatus() < 3)
-                helper.fail("Gauge status should be good at 21+ air/block, got " + gaugeBe.getStatus(), gauge);
             if (gaugeBe.getTravel() != PneumaticGaugeBlockEntity.Travel.FORWARD)
                 helper.fail("Gauge travel should be forward from the pushing source, got " + gaugeBe.getTravel(), gauge);
         });

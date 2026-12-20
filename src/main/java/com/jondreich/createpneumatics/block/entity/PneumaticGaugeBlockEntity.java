@@ -71,16 +71,6 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
     }
 
-    /** Maps air per block to a status from 0 (no supply) to 4 (maximum speed reached). */
-    public static int statusForDensity(double density) {
-        if (!Double.isFinite(density) || density <= 0) return 0;
-        if (density < PneumaticConstants.MIN_AIR_PER_BLOCK) return 1;
-        double speed = PneumaticMath.carrierSpeedForDensity(density);
-        if (speed < PneumaticConstants.MAX_CARRIER_SPEED / 2.0) return 2;
-        if (speed < PneumaticConstants.MAX_CARRIER_SPEED) return 3;
-        return 4;
-    }
-
     /**
      * Where the pointer settles, from -1 (fully back) to 1 (fully forward): the travel's direction scaled by
      * the package speed's share of the maximum. Centred when nothing can travel or it could go either way.
@@ -149,10 +139,6 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
     /** Resulting package speed for the displayed supply and tube length. */
     public double getCarrierSpeed() {
         return PneumaticMath.carrierSpeed(supplyRpm, tubeLength);
-    }
-
-    public int getStatus() {
-        return statusForDensity(getAirPerBlock());
     }
 
     /** Sets the displayed supply, tube length and travel directly; Ponder's level is client-side and never measures. */
@@ -256,31 +242,6 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        String status;
-        ChatFormatting statusColor;
-        switch (getStatus()) {
-            case 0 -> {
-                status = "No supply";
-                statusColor = ChatFormatting.DARK_GRAY;
-            }
-            case 1 -> {
-                status = "Below minimum";
-                statusColor = ChatFormatting.RED;
-            }
-            case 2 -> {
-                status = "Low";
-                statusColor = ChatFormatting.YELLOW;
-            }
-            case 3 -> {
-                status = "Good";
-                statusColor = ChatFormatting.GREEN;
-            }
-            default -> {
-                status = "Maximum";
-                statusColor = ChatFormatting.GOLD;
-            }
-        }
-
         tooltip.add(Component.literal("    Pneumatic Gauge").withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.literal(String.format(Locale.ROOT, "     Supply: %.1f RPM", supplyRpm))
                 .withStyle(ChatFormatting.GRAY));
@@ -290,7 +251,6 @@ public class PneumaticGaugeBlockEntity extends SmartBlockEntity implements IHave
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal(String.format(Locale.ROOT, "     Speed: %.1f blocks/s", getCarrierSpeed()))
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("     Status: " + status).withStyle(statusColor));
         String travelLine = travel == Travel.NONE || getCarrierSpeed() <= 0
                 ? "     Travel: no traffic"
                 : "     Travel: " + travelDescription();
