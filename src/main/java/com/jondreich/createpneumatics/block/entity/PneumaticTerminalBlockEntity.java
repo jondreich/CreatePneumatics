@@ -313,6 +313,16 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         }
     }
 
+    /**
+     * Whether the first tube block ahead of the terminal is clear. The most recently dispatched journey is
+     * still in the sender's active journey list (so no weak reference is needed); it must have moved one
+     * full block past its start before another package may enter the tube.
+     */
+    private boolean nextSegmentClear() {
+        if (journeys.isEmpty()) return true;
+        return journeys.get(journeys.size() - 1).hasClearedFirstSegment();
+    }
+
     private void tryDispatch(ServerLevel serverLevel) {
         int slot = findFirstNonEmptySlot();
         if (slot < 0) return;
@@ -320,6 +330,9 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
 
         final ItemStack stack = inventory.getStackInSlot(slot);
         if (stack.isEmpty() || !PackageItem.isPackage(stack)) return;
+
+        // Retried every DISPATCH_INTERVAL_TICKS: wait until the last package has cleared the next segment.
+        if (!nextSegmentClear()) return;
 
         // Travel is one-way: compressors pushing here or sucking at the far end set which way packages go.
         PneumaticCompressorBlockEntity.Flow flow = PneumaticCompressorBlockEntity.flowAt(serverLevel, worldPosition);
