@@ -108,11 +108,11 @@ public class PneumaticPackageGameTests {
     }
 
     /**
-     * A package addressed to "b" must travel past the nearer terminal C (filter "c") and reach
-     * terminal B (filter "b"); a package addressed to "c" is delivered to C.
+     * Terminals have no address filter: packages addressed "b" and "c" both go to the nearer
+     * terminal C, and the farther terminal B receives neither.
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
-    public static void addressFilterRoutesPastNearerMismatchedTerminal(GameTestHelper helper) {
+    public static void packagesGoToNearestTerminalWhateverTheirAddress(GameTestHelper helper) {
         BlockPos terminalA = new BlockPos(0, 1, 1);
         BlockPos pipe1 = new BlockPos(1, 1, 1);
         BlockPos pipe2 = new BlockPos(2, 1, 1);
@@ -146,10 +146,6 @@ public class PneumaticPackageGameTests {
         CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PneumaticTerminalBlockEntity beA = helper.getBlockEntity(terminalA);
-        PneumaticTerminalBlockEntity beB = helper.getBlockEntity(terminalB);
-        PneumaticTerminalBlockEntity beC = helper.getBlockEntity(terminalC);
-        beB.setAddressFilter("b");
-        beC.setAddressFilter("c");
 
         ItemStack bPackage = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 1)));
         PackageItem.addAddress(bPackage, "b");
@@ -174,16 +170,10 @@ public class PneumaticPackageGameTests {
             ChestBlockEntity chestCBe = helper.getBlockEntity(chestC);
             if (chestBBe == null || chestCBe == null) helper.fail("Destination chest missing");
 
-            if (countChestPackageAddress(chestBBe, "b") != 1)
-                helper.fail("Terminal B (filter b) did not receive the b-addressed package", chestB);
-            if (countChestPackageAddress(chestBBe, "c") != 0)
-                helper.fail("Terminal B received the c-addressed package", chestB);
-            if (countChestPackageAddress(chestCBe, "c") != 1)
-                helper.fail("Terminal C (filter c) did not receive the c-addressed package", chestC);
-            if (countChestPackageAddress(chestCBe, "b") != 0)
-                helper.fail("Nearer terminal C received the b-addressed package despite its filter", chestC);
-            if (countChestPackages(chestBBe) != 1 || countChestPackages(chestCBe) != 1)
-                helper.fail("Expected exactly one package in each destination chest");
+            if (countChestPackageAddress(chestCBe, "b") != 1 || countChestPackageAddress(chestCBe, "c") != 1)
+                helper.fail("Nearer terminal C should receive both packages", chestC);
+            if (countChestPackages(chestBBe) != 0)
+                helper.fail("Farther terminal B should receive nothing", chestB);
         });
     }
 

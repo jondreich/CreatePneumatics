@@ -438,21 +438,12 @@ public final class PneumaticPonderScenes {
                 .text("A compressor sets the direction: pushing, its terminal sends; sucking, it receives");
         scene.idle(90);
 
-        scene.overlay().showControls(util.vector().topOf(destPos), Pointing.DOWN, 40).rightClick();
-        scene.idle(10);
-        scene.overlay().showText(75)
-                .attachKeyFrame()
-                .placeNearTarget()
-                .pointAt(util.vector().topOf(destPos))
-                .text("Right-click a terminal to set the address it accepts; by default it takes any");
-        scene.idle(80);
-
         openDoor(scene, sourcePos);
         scene.overlay().showText(100)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().centerOf(4, 1, 4))
-                .text("Packages go to the nearest terminal whose address matches, which unloads them into an adjacent inventory");
+                .text("Packages go to the nearest terminal that can receive them, which unloads them into an adjacent inventory");
         sendPackage(scene, "Depot", 2.25, 6.75, 1, 4);
         openDoor(scene, destPos);
         scene.effects().indicateSuccess(chestPos);

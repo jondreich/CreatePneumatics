@@ -12,7 +12,6 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
-import com.simibubi.create.AllItems;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.logistics.box.PackageEntity;
 import com.simibubi.create.content.logistics.box.PackageItem;
@@ -232,8 +231,7 @@ public class PneumaticEdgeCaseGameTests {
     }
 
     /**
-     * Right-clicking a terminal with a package inserts it, empty-hand use extracts it, and a
-     * package filter item right-click configures the terminal's address filter.
+     * Right-clicking a terminal with a package inserts it and shift-right-click extracts it.
      */
     @GameTest(template = "empty")
     public static void terminalClickInsertsAndExtracts(GameTestHelper helper) {
@@ -256,14 +254,6 @@ public class PneumaticEdgeCaseGameTests {
         if (countPackageContents(buffered, Items.IRON_INGOT) != 3)
             helper.fail("Inserted package should contain 3 iron ingots", pos);
 
-        ItemStack filter = new ItemStack(AllItems.PACKAGE_FILTER.get());
-        PackageItem.addAddress(filter, "alpha");
-        player.setItemInHand(InteractionHand.MAIN_HAND, filter);
-        helper.useBlock(pos, player);
-        if (!"alpha".equals(terminal.getAddressFilter()))
-            helper.fail("Right-click with an alpha package filter should set address filter to alpha, got "
-                    + terminal.getAddressFilter(), pos);
-
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setShiftKeyDown(true);
         helper.useBlock(pos, player);
@@ -275,13 +265,6 @@ public class PneumaticEdgeCaseGameTests {
             helper.fail("Extracted package should be placed in the player's inventory", pos);
         else if (countPackageContents(extracted, Items.IRON_INGOT) != 3)
             helper.fail("Extracted package should still contain 3 iron ingots", pos);
-
-        ItemStack blankFilter = new ItemStack(AllItems.PACKAGE_FILTER.get());
-        player.setItemInHand(InteractionHand.MAIN_HAND, blankFilter);
-        helper.useBlock(pos, player);
-        if (!"*".equals(terminal.getAddressFilter()))
-            helper.fail("Right-click with a blank package filter should reset address filter to *, got "
-                    + terminal.getAddressFilter(), pos);
 
         helper.succeed();
     }

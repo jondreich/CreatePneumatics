@@ -26,11 +26,7 @@
   "create_pneumatics.ponder.pneumatic_terminal.text_1": "A Pneumatic Terminal attaches to the first pipe it touches, on any side but its door",
   "create_pneumatics.ponder.pneumatic_terminal.text_2": "A Packager with its hatch facing the terminal feeds packages into it",
   "create_pneumatics.ponder.pneumatic_terminal.text_3": "A compressor sets the direction: pushing, its terminal sends; sucking, it receives",
-  "create_pneumatics.ponder.pneumatic_terminal.text_4": "Right-click a terminal to set the address it accepts; by default it takes any",
-  "create_pneumatics.ponder.pneumatic_terminal.text_5": "Packages go to the nearest terminal whose address matches, which unloads them into an adjacent inventory",
-  "create_pneumatics.gui.pneumatic_terminal.address_tooltip": "Delivery address",
-  "create_pneumatics.gui.pneumatic_terminal.address_empty": "Blank or * accepts every package",
-  "create_pneumatics.gui.pneumatic_terminal.address_wildcard": "Use * as a wildcard",
+  "create_pneumatics.ponder.pneumatic_terminal.text_4": "Packages go to the nearest terminal that can receive them, which unloads them into an adjacent inventory",
   "create_pneumatics.gui.pneumatic_terminal.door_slot": "Door slot",
   "create_pneumatics.gui.pneumatic_terminal.door_slot_hint": "Holds one package until it is dispatched"
 }

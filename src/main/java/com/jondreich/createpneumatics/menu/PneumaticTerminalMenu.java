@@ -22,8 +22,8 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
- * Single-door terminal interface: one package-only buffer slot (the teller door), editable
- * address filter at the top, and the player's inventory below.
+ * Single-door terminal interface: one package-only buffer slot (the teller door) and the
+ * player's inventory below.
  */
 public class PneumaticTerminalMenu extends MenuBase<PneumaticTerminalBlockEntity> {
     /** Item slot position of the single door slot (matches the frame in the GUI texture). */

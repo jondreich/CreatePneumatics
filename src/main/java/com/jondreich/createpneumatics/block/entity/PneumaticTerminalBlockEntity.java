@@ -67,7 +67,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         }
     };
     private final List<PneumaticTransport.Journey> journeys = new ArrayList<>();
-    private String addressFilter = "*";
     private int transferCounter;
     private int dispatchCounter;
     /** Client-side cached summary counts for goggles (inventory/journeys are not synced). */
@@ -124,26 +123,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         // Ease in and out so the door settles instead of snapping.
         open = open * open * (3 - 2 * open);
         return open * DOOR_OPEN_DEGREES;
-    }
-
-    public String getAddressFilter() {
-        return addressFilter;
-    }
-
-    public void setAddressFilter(String address) {
-        String normalized = (address == null || address.isBlank()) ? "*" : address;
-        if (!normalized.equals(addressFilter)) {
-            addressFilter = normalized;
-            setChanged();
-            sendData();
-        }
-    }
-
-    /** Whether the given package matches this terminal's address filter. */
-    public boolean matchesAddress(ItemStack box) {
-        if (!PackageItem.isPackage(box)) return false;
-        String filter = addressFilter == null || addressFilter.isBlank() ? "*" : addressFilter;
-        return PackageItem.matchAddress(box, filter);
     }
 
     @Override
@@ -277,17 +256,17 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
             IItemHandler handler = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK,
                     neighborPos, side.getOpposite());
             if (handler == null) continue;
+            // Only Packagers feed a terminal, so it never pulls back what it delivered into a chest.
             boolean packager = serverLevel.getBlockEntity(neighborPos) instanceof PackagerBlockEntity
                     || handler instanceof PackagerItemHandler;
+            if (!packager) continue;
 
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack inSlot = handler.getStackInSlot(slot);
                 if (inSlot.isEmpty() || !PackageItem.isPackage(inSlot)) continue;
-                if (!packager && matchesAddress(inSlot)) continue;
 
                 ItemStack simulated = handler.extractItem(slot, 1, true);
                 if (simulated.isEmpty() || !PackageItem.isPackage(simulated)) continue;
-                if (!packager && matchesAddress(simulated)) continue;
                 if (!ItemHandlerHelper.insertItemStacked(inventory, simulated.copy(), true).isEmpty()) continue;
 
                 ItemStack extracted = handler.extractItem(slot, 1, false);
@@ -320,8 +299,7 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         Optional<PneumaticNetwork.Route> route = PneumaticNetwork.findRoute(serverLevel, worldPosition,
                 pos -> !pos.equals(worldPosition)
                         && serverLevel.isLoaded(pos)
-                        && serverLevel.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity destination
-                        && destination.matchesAddress(stack)
+                        && serverLevel.getBlockEntity(pos) instanceof PneumaticTerminalBlockEntity
                         && PneumaticCompressorBlockEntity.Flow.allows(flow,
                                 PneumaticCompressorBlockEntity.flowAt(serverLevel, pos)));
         if (route.isEmpty()) return;
@@ -355,8 +333,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
-        addressFilter = tag.contains("AddressFilter") ? tag.getString("AddressFilter") : "*";
-        if (addressFilter == null || addressFilter.isBlank()) addressFilter = "*";
         if (clientPacket) {
             displayedBufferCount = tag.getInt("BufferedPackages");
             displayedJourneyCount = tag.getInt("ActiveJourneys");
@@ -370,7 +346,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
-        tag.putString("AddressFilter", addressFilter);
         if (clientPacket) {
             tag.putInt("BufferedPackages", bufferedPackageCount());
             tag.putInt("ActiveJourneys", journeys.size());
@@ -425,7 +400,6 @@ public class PneumaticTerminalBlockEntity extends SmartBlockEntity
         int buffered = client ? displayedBufferCount : bufferedPackageCount();
         int active = client ? displayedJourneyCount : journeys.size();
         tooltip.add(Component.literal("    Pneumatic Terminal").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("     Address filter: " + addressFilter).withStyle(ChatFormatting.GRAY));
         if (level != null) {
             tooltip.add(Component.literal("     Flow: " + describeFlow(PneumaticCompressorBlockEntity.flowAt(level, worldPosition)))
                     .withStyle(ChatFormatting.GRAY));

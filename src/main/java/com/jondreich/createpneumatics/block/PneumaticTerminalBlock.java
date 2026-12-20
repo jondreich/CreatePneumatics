@@ -6,7 +6,6 @@ import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.logistics.box.PackageItem;
-import com.simibubi.create.content.logistics.filter.PackageFilterItem;
 import com.simibubi.create.content.logistics.packager.PackagerBlock;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
@@ -39,8 +38,8 @@ import java.util.Map;
 
 /**
  * Player-facing endpoint for a pressurized tube run, shaped as an upright brass teller cabinet.
- * Buffers Create packages and sends them to a terminal whose address filter matches; right-click
- * with an address filter to configure, with a package to insert, or empty-handed/shift to extract.
+ * Buffers Create packages and sends them to the nearest terminal the flow allows; right-click to
+ * open its door slot, with a package to insert, or shift-right-click to extract.
  * A terminal attaches to one pipe at a time: {@code facing} points towards it (any face but the door)
  * and {@code connected} is set while a pipe is there, which shows the collar; other adjacent pipes are
  * ignored until the attached one is removed. {@code front} is the horizontal side the door is on; {@code port_<dir>} is set where an adjacent Packager's
@@ -236,15 +235,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        // Legacy quick shortcuts: a Package Filter still sets the address; a package still inserts.
-        if (stack.getItem() instanceof PackageFilterItem) {
-            if (!level.isClientSide) {
-                String address = PackageItem.getAddress(stack);
-                terminal.setAddressFilter(address.isBlank() ? "*" : address);
-            }
-            return ItemInteractionResult.SUCCESS;
-        }
-
+        // Quick shortcut: a package in hand goes straight into the door slot.
         if (PackageItem.isPackage(stack)) {
             if (level.isClientSide) return ItemInteractionResult.SUCCESS;
             ItemStack remainder = ItemHandlerHelper.insertItemStacked(
