@@ -5,6 +5,7 @@ import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.PressurizedFluidPipeBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
+import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity.Travel;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -36,7 +37,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /**
  * Ponder tutorial scenes for the pneumatic blocks. The schematics only provide the checkerboard
  * base plate and scene bounds; every machine is placed in code at tick 0. Ponder levels are
- * client-side, so gauge needles are driven by setting the shown pressure on the gauge and the
+ * client-side, so gauge pointers are driven by setting the shown pressure and travel on the gauge and the
  * displayed package is a {@link PneumaticPackageEntity} animated along the tube.
  */
 public final class PneumaticPonderScenes {
@@ -160,10 +161,12 @@ public final class PneumaticPonderScenes {
         scene.world().modifyEntity(pkg, Entity::discard);
     }
 
-    /** Sets the AIR per pipe a gauge shows; its needle then eases there. */
-    private static void setGauge(CreateSceneBuilder scene, BlockPos pos, double airPerPipe) {
-        scene.world().modifyBlockEntity(pos, PneumaticGaugeBlockEntity.class,
-                be -> be.setDisplayedPressure(airPerPipe));
+    /** Sets the AIR per pipe and travel a gauge shows; its pointer then eases there. */
+    private static void setGauge(CreateSceneBuilder scene, BlockPos pos, double airPerPipe, Travel travel) {
+        scene.world().modifyBlockEntity(pos, PneumaticGaugeBlockEntity.class, be -> {
+            be.setDisplayedPressure(airPerPipe);
+            be.setDisplayedTravel(travel);
+        });
     }
 
     // ---- scenes -----------------------------------------------------------------------------
@@ -238,15 +241,15 @@ public final class PneumaticPonderScenes {
                 .text("It also needs at least one adjacent block open to air");
         scene.idle(85);
 
-        setGauge(scene, gaugePos, 3);
+        setGauge(scene, gaugePos, 3, Travel.FORWARD);
         scene.idle(20);
-        setGauge(scene, gaugePos, 6);
+        setGauge(scene, gaugePos, 6, Travel.FORWARD);
         scene.idle(20);
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("Pressure fills the terminal's pipe run; a Pneumatic Gauge shows how much is stored");
+                .text("Pressure fills the terminal's pipe run; a Pneumatic Gauge shows which way and how fast packages travel");
         scene.idle(90);
 
         scene.overlay().showText(110)
@@ -261,6 +264,7 @@ public final class PneumaticPonderScenes {
 
         scene.world().setKineticSpeed(kinetic, -64);
         scene.effects().indicateSuccess(compPos);
+        setGauge(scene, gaugePos, 6, Travel.BACK);
         scene.idle(10);
         scene.overlay().showText(110)
                 .attachKeyFrame()
@@ -273,7 +277,7 @@ public final class PneumaticPonderScenes {
         scene.idle(65);
 
         scene.world().setKineticSpeed(kinetic, -128);
-        setGauge(scene, gaugePos, 10);
+        setGauge(scene, gaugePos, 10, Travel.BACK);
         scene.idle(10);
         scene.overlay().showText(80)
                 .attachKeyFrame()
@@ -287,7 +291,7 @@ public final class PneumaticPonderScenes {
 
     public static void gauge(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
-        scene.title("pneumatic_gauge", "Reading Pressure with Pneumatic Gauges");
+        scene.title("pneumatic_gauge", "Reading Travel with Pneumatic Gauges");
         basePlate(scene, 7);
 
         BlockPos compPos = util.grid().at(0, 2, 3);
@@ -297,6 +301,7 @@ public final class PneumaticPonderScenes {
         placeBox(scene, util, 0, 1, 3, terminal(Direction.EAST));
         placeBox(scene, util, 0, 2, 3, compressor(Direction.DOWN, false));
         placeBox(scene, util, 0, 2, 4, motor(Direction.NORTH));
+        placeBox(scene, util, 6, 1, 3, terminal(Direction.WEST));
         placeRunWithGauge(scene, util);
         scene.world().setKineticSpeed(kinetic, 0);
 
@@ -321,39 +326,56 @@ public final class PneumaticPonderScenes {
         scene.idle(85);
 
         show(scene, util, 0, 1, 3);
+        show(scene, util, 6, 1, 3);
         scene.idle(5);
         show(scene, util, 0, 2, 3);
         show(scene, util, 0, 2, 4);
         scene.idle(10);
-        scene.overlay().showText(85)
+        scene.overlay().showText(80)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().blockSurface(gaugePos, Direction.NORTH))
-                .text("Its needle shows how much air the run holds, from empty to maximum pressure");
+                .text("While no package can cross it, the pointer rests on the centre mark");
+        scene.idle(85);
+
+        scene.overlay().showText(110)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().blockSurface(gaugePos, Direction.NORTH))
+                .text("Once a terminal can send through it, the pointer slides towards where packages travel, further the faster they go");
         scene.idle(10);
         scene.world().setKineticSpeed(kinetic, 64);
         scene.effects().indicateSuccess(compPos);
         for (double air = 2; air <= 10; air += 2) {
-            setGauge(scene, gaugePos, air);
-            scene.idle(18);
+            setGauge(scene, gaugePos, air, Travel.FORWARD);
+            scene.idle(20);
         }
-        scene.idle(15);
+        scene.idle(10);
 
-        setGauge(scene, gaugePos, 4);
-        scene.idle(25);
-        setGauge(scene, gaugePos, 10);
+        scene.world().setKineticSpeed(kinetic, -64);
+        scene.effects().indicateSuccess(compPos);
+        setGauge(scene, gaugePos, 6, Travel.BACK);
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(util.vector().topOf(gaugePos))
-                .text("At minimum pressure packages launch; higher pressure moves them faster");
+                .pointAt(util.vector().blockSurface(gaugePos, Direction.NORTH))
+                .text("Reverse the compressor and travel turns round, so the pointer slides the other way");
         scene.idle(90);
 
         scene.overlay().showText(85)
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("Engineer's Goggles show the exact AIR per pipe and package speed");
+                .text("Below minimum pressure nothing launches, and the pointer returns to the centre");
+        setGauge(scene, gaugePos, 1, Travel.BACK);
+        scene.idle(90);
+
+        setGauge(scene, gaugePos, 8, Travel.BACK);
+        scene.overlay().showText(85)
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(util.vector().topOf(gaugePos))
+                .text("Engineer's Goggles show the exact AIR per pipe, package speed and direction");
         scene.idle(85);
 
         scene.markAsFinished();

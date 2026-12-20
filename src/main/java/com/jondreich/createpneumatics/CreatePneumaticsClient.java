@@ -31,6 +31,7 @@ import java.util.Map;
 public class CreatePneumaticsClient {
     public CreatePneumaticsClient(IEventBus modEventBus, ModContainer container) {
         BrassPipeAttachmentModel.initPartials();
+        PneumaticGaugeRenderer.initPartials();
         modEventBus.addListener(CreatePneumaticsClient::wrapPipeModels);
         modEventBus.addListener(CreatePneumaticsClient::registerRenderers);
         modEventBus.addListener(CreatePneumaticsClient::clientInit);
