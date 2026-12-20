@@ -106,6 +106,14 @@ public final class PneumaticTransport {
             return progressBlocks;
         }
 
+        /**
+         * True once this package has moved past the first tube cell on its route (one full block from the
+         * source-adjacent pipe centre), so a following package may safely enter that first tube block.
+         */
+        public boolean hasClearedFirstSegment() {
+            return progressBlocks >= 1.0;
+        }
+
         public int carrierEntityId() {
             return carrierEntityId;
         }

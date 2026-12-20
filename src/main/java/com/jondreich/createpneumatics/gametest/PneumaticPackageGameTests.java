@@ -247,6 +247,18 @@ public class PneumaticPackageGameTests {
             if (countPackageEntitiesNear(level, absSource, "visual") != 1)
                 helper.fail("Expected exactly one visual package entity for the journey");
 
+            if (journey.hasClearedFirstSegment())
+                helper.fail("A newly launched journey should still occupy the first segment");
+            // At 2*sqrt(64/3) ~= 9.24 blocks/s each tick advances ~0.46 blocks: two ticks still in block 1.
+            if (journey.tick(level) || journey.tick(level))
+                helper.fail("Journey should not finish within two ticks on a 3-block route");
+            if (journey.hasClearedFirstSegment())
+                helper.fail("After ~0.92 blocks the journey should still occupy the first segment");
+            if (journey.tick(level))
+                helper.fail("Journey should not finish after ~1.39 blocks on a 3-block route");
+            if (!journey.hasClearedFirstSegment())
+                helper.fail("After more than one block the journey should have cleared the first segment");
+
             journey.discard(level);
             Entity remaining = level.getEntity(entityId);
             if (remaining != null && !remaining.isRemoved())
