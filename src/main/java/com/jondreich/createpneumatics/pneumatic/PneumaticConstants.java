@@ -17,6 +17,9 @@ package com.jondreich.createpneumatics.pneumatic;
  *   <li>One compressor at full speed (128 RPM) adds 4 AIR/s per pipe × 10 pipes = <b>40 AIR/s</b>,
  *       so it fills an empty 10-pipe run in 2.5 seconds.</li>
  *   <li>At 64 RPM it adds 20 AIR/s, at 32 RPM 10 AIR/s — half speed, half the air.</li>
+ *   <li>RPM also sets the pressure a run settles at: 128 RPM holds 10 AIR/pipe (9 blocks/s),
+ *       64 RPM 6 AIR/pipe (5 blocks/s), 32 RPM 4 AIR/pipe (3 blocks/s). Air above that, or all of it
+ *       once the compressors stop, bleeds away at 2 AIR/s per pipe.</li>
  *   <li>Pressure density is AIR per pipe: 2 AIR/pipe is the bare minimum (1 block/s),
  *       10 AIR/pipe is the maximum (9 blocks/s). Below 2 AIR/pipe there is not enough pressure
  *       and carriers will not launch.</li>
@@ -35,6 +38,8 @@ public final class PneumaticConstants {
 
     /** Minimum pressure density needed to move carriers at all (AIR per pipe). */
     public static final int MIN_AIR_PER_PIPE = 2;
+    /** AIR per second a run loses, per pipe, while above the pressure its compressors hold it at. */
+    public static final int BLEED_AIR_PER_PIPE_PER_SECOND = 2;
 
     // ---- Compressor -------------------------------------------------------------------------
 

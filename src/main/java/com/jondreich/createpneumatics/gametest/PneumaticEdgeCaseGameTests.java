@@ -10,6 +10,7 @@ import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
 import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
+import com.jondreich.createpneumatics.pneumatic.PneumaticTransport;
 import com.jondreich.createpneumatics.registry.ModBlocks;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
@@ -106,14 +107,13 @@ public class PneumaticEdgeCaseGameTests {
     }
 
     /** Launching a carrier deducts exactly tripCost(routeBlocks) from the attached run. */
-    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
+    @GameTest(template = "empty_7x3x3")
     public static void terminalLaunchConsumesExactPressure(GameTestHelper helper) {
         BlockPos sourceTerminal = new BlockPos(1, 1, 1);
         BlockPos pipe1 = new BlockPos(2, 1, 1);
         BlockPos pipe2 = new BlockPos(3, 1, 1);
         BlockPos pipe3 = new BlockPos(4, 1, 1);
         BlockPos destTerminal = new BlockPos(5, 1, 1);
-        BlockPos destChest = new BlockPos(5, 1, 2);
 
         helper.setBlock(sourceTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST));
@@ -122,38 +122,30 @@ public class PneumaticEdgeCaseGameTests {
         helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(destTerminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
-        helper.setBlock(destChest, Blocks.CHEST);
 
         ServerLevel level = helper.getLevel();
         PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(pipe1));
         if (network == null || network.pipeCount() != 3)
             helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()));
 
-        // A pushing compressor lets the source send; its intake is sealed so it adds no AIR of its own.
-        CompressorRigs.onTop(helper, sourceTerminal, 64, true);
-
+        // Launch directly so the charge is read in the same tick, before the idle run starts to bleed.
         PneumaticNetworkData data = PneumaticNetworkData.get(level);
         double startingAir = PneumaticMath.capacity(network.pipeCount());
         data.setAir(network, startingAir);
+        BlockPos dest = helper.absolutePos(destTerminal);
+        var route = PneumaticNetwork.findRoute(level, helper.absolutePos(sourceTerminal), dest::equals);
+        if (route.isEmpty()) helper.fail("Expected a route to the destination terminal");
 
-        PneumaticTerminalBlockEntity sourceBe = helper.getBlockEntity(sourceTerminal);
         ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 2)));
-        PackageItem.addAddress(box, "iron");
-        sourceBe.getItemHandler(null).setStackInSlot(0, box);
+        if (PneumaticTransport.launch(level, helper.absolutePos(sourceTerminal), route.get(), box).isEmpty())
+            helper.fail("The carrier should launch from a full run");
 
         int routeBlocks = 3;
         double expectedRemaining = PneumaticMath.afterTrip(startingAir, routeBlocks);
-
-        helper.succeedWhen(() -> {
-            if (!sourceBe.getItemHandler(null).getStackInSlot(0).isEmpty())
-                helper.fail("Terminal A still holds its package", sourceTerminal);
-            if (countChestPackageAddress(helper, destChest, "iron") < 1)
-                helper.fail("Terminal B has not delivered the package to its chest yet", destChest);
-            double air = data.getAir(network);
-            if (Math.abs(air - expectedRemaining) > EPS)
-                helper.fail("Expected AIR " + expectedRemaining + " after one " + routeBlocks
-                        + "-block trip, got " + air);
-        });
+        double air = data.getAir(network);
+        if (Math.abs(air - expectedRemaining) > EPS)
+            helper.fail("Expected AIR " + expectedRemaining + " after one " + routeBlocks + "-block trip, got " + air);
+        helper.succeed();
     }
 
     /** Terminals attach to an adjacent straight brass pipe regardless of the pipe's axis. */
@@ -173,9 +165,9 @@ public class PneumaticEdgeCaseGameTests {
 
     /**
      * An inline gauge is a tube cell: it joins the run along its axis, counts towards its capacity, lets
-     * routes pass through it, and reads the run's pressure.
+     * routes pass through it, and reads the run's pressure (the one its compressor's RPM sets).
      */
-    @GameTest(template = "empty_7x3x3", timeoutTicks = 100)
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
     public static void inlineGaugeJoinsRunAndReadsPressure(GameTestHelper helper) {
         BlockPos sourceTerminal = new BlockPos(1, 1, 1);
         BlockPos pipe1 = new BlockPos(2, 1, 1);
@@ -203,9 +195,9 @@ public class PneumaticEdgeCaseGameTests {
         if (route.isEmpty() || route.get().blocks() != 3)
             helper.fail("Expected a 3-cell route through the gauge, got " + route);
 
-        PneumaticNetworkData data = PneumaticNetworkData.get(level);
-        double density = PneumaticConstants.MIN_AIR_PER_PIPE + 1;
-        data.setAir(network, density * network.pipeCount());
+        // A 64 RPM compressor holds the run at the pressure its speed sets.
+        CompressorRigs.onTop(helper, sourceTerminal, 64, false);
+        double density = PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(64));
 
         PneumaticGaugeBlockEntity gaugeBe = helper.getBlockEntity(gauge);
         helper.succeedWhen(() -> {
@@ -426,17 +418,6 @@ public class PneumaticEdgeCaseGameTests {
         for (int slot = 0; slot < chest.getContainerSize(); slot++) {
             ItemStack stack = chest.getItem(slot);
             if (PackageItem.isPackage(stack)) count += stack.getCount();
-        }
-        return count;
-    }
-
-    private static int countChestPackageAddress(GameTestHelper helper, BlockPos chestPos, String address) {
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos);
-        int count = 0;
-        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-            ItemStack stack = chest.getItem(slot);
-            if (PackageItem.isPackage(stack) && address.equals(PackageItem.getAddress(stack)))
-                count += stack.getCount();
         }
         return count;
     }

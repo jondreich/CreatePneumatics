@@ -43,6 +43,7 @@ All numbers are defined in `PneumaticConstants.java` and computed in `PneumaticM
 - **One AIR value per pipe run.** Capacity is **10 AIR per pipe** (a 10-pipe run holds 100 AIR).
 - **Minimum pressure density is 2 AIR/pipe.** Below that, packages will not launch. Maximum density is 10 AIR/pipe.
 - **Compressor fill rate** is **4 AIR/s per pipe** at **128 RPM** in either direction, i.e. `4 × pipes × (|RPM| / 128)` AIR/s. Output scales with run length and RPM and is clamped at 100% (faster than 128 RPM gives no bonus). 64 RPM is half rate; 32 RPM is a quarter. **Multiple compressors on the same run stack additively.**
+- **RPM sets the held pressure.** A compressor fills its run only up to `2 + 8 × (|RPM| / 128)` AIR/pipe: 32 RPM holds 4 AIR/pipe (3 blocks/s), 64 RPM holds 6 (5 blocks/s), 128 RPM holds the maximum 10 (9 blocks/s). Air above that, or all of it once no compressor runs, bleeds away at 2 AIR/s per pipe.
 - **Package speed** is **1 to 9 blocks/s**, rising linearly from 2 AIR/pipe to 10 AIR/pipe. Below 2 AIR/pipe speed is 0. Between those bounds the formula simplifies to `speed = density - 1` blocks/s, so whole-number densities give whole-number speeds.
 - **Trip cost is 5 AIR + 1 AIR per pipe block**, charged at launch. A launch requires both density ≥ 2 AIR/pipe and enough total AIR for the trip. One trip moves **one Create package** (up to 9 item slots of contents).
 

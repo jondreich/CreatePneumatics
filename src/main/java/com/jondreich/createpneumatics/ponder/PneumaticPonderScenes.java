@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics.ponder;
 
+import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
@@ -284,7 +285,7 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(compPos))
-                .text("Higher RPM compresses air faster, up to 128 RPM in either direction");
+                .text("Higher RPM holds higher pressure, so packages travel faster, up to 128 RPM in either direction");
         scene.idle(85);
 
         scene.markAsFinished();
@@ -345,11 +346,13 @@ public final class PneumaticPonderScenes {
                 .pointAt(util.vector().blockSurface(gaugePos, Direction.NORTH))
                 .text("Once a terminal can send through it, the pointer slides towards where packages travel, further the faster they go");
         scene.idle(10);
-        scene.world().setKineticSpeed(kinetic, 64);
         scene.effects().indicateSuccess(compPos);
-        for (double air = 2; air <= 10; air += 2) {
-            setGauge(scene, gaugePos, air, Travel.FORWARD);
-            scene.idle(20);
+        // Each speed holds the run at its own pressure: 16 → 3, 32 → 4, 64 → 6, 128 → 10 AIR/pipe.
+        for (int rpm : new int[] {16, 32, 64, 128}) {
+            scene.world().setKineticSpeed(kinetic, rpm);
+            setGauge(scene, gaugePos, PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(rpm)),
+                    Travel.FORWARD);
+            scene.idle(25);
         }
         scene.idle(10);
 
@@ -367,10 +370,13 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().topOf(gaugePos))
-                .text("Below minimum pressure nothing launches, and the pointer returns to the centre");
-        setGauge(scene, gaugePos, 1, Travel.BACK);
+                .text("Stop the compressor and the pressure bleeds away: below minimum nothing launches, and the pointer returns to the centre");
+        scene.world().setKineticSpeed(kinetic, 0);
+        setGauge(scene, gaugePos, 1, Travel.NONE);
         scene.idle(90);
 
+        scene.world().setKineticSpeed(kinetic, -96);
+        scene.effects().indicateSuccess(compPos);
         setGauge(scene, gaugePos, 8, Travel.BACK);
         scene.overlay().showText(85)
                 .attachKeyFrame()

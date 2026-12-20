@@ -16,6 +16,7 @@ A run is made of tube cells: glass pipe segments and inline gauges. Compressors 
 | `MIN_AIR_PER_PIPE` | 2 | Minimum density (AIR per pipe) to launch; below this speed is 0. |
 | `COMPRESSOR_FULL_RPM` | 128 | RPM treated as 100% compressor output. |
 | `AIR_PER_PIPE_PER_SECOND_AT_FULL_RPM` | 4 | Fill rate per pipe at full output, scaled by run length. |
+| `BLEED_AIR_PER_PIPE_PER_SECOND` | 2 | Rate a run loses air, per pipe, while above the pressure its compressors hold (all the way to empty with none running). |
 | `AIR_COST_PER_CARRIER` | 5 | Fixed launch cost per package journey. |
 | `AIR_COST_PER_BLOCK_TRAVELED` | 1 | Additional launch cost per pipe block in the route. |
 | `MIN_CARRIER_SPEED` | 1 | Package speed in blocks/s at exactly 2 AIR/pipe. |
@@ -33,14 +34,16 @@ With `p = pipeCount`:
 - **Density:** `density = air / p` AIR per pipe. This is the quantity that controls thresholds and speed.
 - **Compressor power fraction:** `f = min(1, |rpm| / 128)`, and 0 when stopped. Faster than 128 RPM is clamped to 100%. The sign does not change the fill rate; it sets the flow (see *One-way flow*).
 - **Fill rate:** `fillPerSecond = 4 × p × f` AIR/s for one compressor. Multiple compressors on the same run simply each add their own contribution, so a run with several compressors fills at the sum of their rates. Each tick a compressor adds `fillPerSecond / 20` AIR.
-- **Fill time from empty to full:** `10p / (4p × f) = 2.5 / f` seconds. With one full-speed compressor this is always 2.5 s, regardless of run length, because capacity and fill rate both scale with pipe count.
+- **Held pressure:** a running compressor fills its run only up to `target = 2 + 8 × f` AIR/pipe (0 when stopped): 32 RPM holds 4 AIR/pipe (3 blocks/s), 64 RPM 6 (5 blocks/s), 128 RPM 10 (9 blocks/s). With several compressors the run settles at the highest of their targets.
+- **Bleed:** once per tick the run loses `2p / 20` AIR while it holds more than the target its compressors set that tick, and drains to empty when none drives it (a full run empties in 5 s). `PneumaticNetworkData.drive` records each compressor's target and `tick`, called from a server `LevelTickEvent`, bleeds.
+- **Fill time from empty to full:** `10p / (4p × f) = 2.5 / f` seconds at full speed; slower compressors stop earlier, at their lower target. With one full-speed compressor this is always 2.5 s, regardless of run length, because capacity and fill rate both scale with pipe count.
 - **Package speed:** 0 if `density < 2`; otherwise `1 + 8 × clamp((density - 2) / 8, 0, 1)` blocks/s. Between 2 and 10 AIR/pipe this reduces to `speed = density - 1` blocks/s. One block of travel takes `20 / speed` ticks.
 - **Trip cost:** `tripCost(routeBlocks) = 5 + routeBlocks` AIR. `canAffordTrip` requires both `density >= 2` and `air >= tripCost`; the cost is charged at launch (remaining air is clamped at 0). Speed is computed from the air *before* the cost is deducted. Each trip moves one Create package (up to 9 item slots of contents).
 
 ### Worked example: 10-pipe run
 
 - Capacity: `10 × 10 = 100 AIR`.
-- One 128 RPM compressor: `4 × 10 × 1 = 40 AIR/s`; empty-to-full takes `100 / 40 = 2.5 s`. At 64 RPM it is 20 AIR/s and 5 s; at 32 RPM it is 10 AIR/s and 10 s.
+- One 128 RPM compressor: `4 × 10 × 1 = 40 AIR/s`; empty-to-full takes `100 / 40 = 2.5 s`. At 64 RPM it is 20 AIR/s and holds 60 AIR (6 AIR/pipe, 5 blocks/s) after 3 s; at 32 RPM it is 10 AIR/s and holds 40 AIR (4 AIR/pipe, 3 blocks/s) after 4 s.
 - A 10-block package trip costs `5 + 10 = 15 AIR`. At full density the launch leaves 85 AIR and takes `10 / 9 ≈ 1.11 s` at 9 blocks/s; the compressor refills the 15 AIR in `15 / 40 = 0.375 s`.
 - Steady-state air budget at 40 AIR/s supports `40 / 15 ≈ 2.67` package trips/s over that route. A single terminal is capped at one launch per 10 ticks (2/s) by its interval.
 - Minimum runnable state: 20 AIR (2 AIR/pipe), giving 1 block/s.
@@ -146,7 +149,7 @@ Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fil
 - **Packages come from Create:** the pneumatic system moves only Create packages (`PackageItem`); terminals never create packages themselves. Produce packages with Create's Packager (`create:packager`). Each package holds up to 9 item slots.
 - **Default `"*"` terminal pull rule:** a terminal with the default `"*"` filter matches every package, so its pull rule (only pull packages that do *not* match its own filter from normal inventories) means it will not pull addressed packages from ordinary chests/bins; it pulls only from adjacent Packagers. Give the terminal a specific address filter to pull non-matching packages from normal inventories, or source packages from Packagers.
 - **Anchor-based pressure resets:** pressure is keyed by the lowest pipe position. Adding or removing a pipe can change the anchor (for example, extending a run in the negative-coordinate direction), causing the run to be read at a new anchor with 0 AIR. Old anchor entries are not pruned from the save.
-- **One shared pool per run:** all branches and devices share the same AIR scalar; there is no per-branch pressure, leakage, or pressure drop along the run. Flow direction is per terminal (push/suck), not a property of the pipe.
+- **One shared pool per run:** all branches and devices share the same AIR scalar; there is no per-branch pressure or pressure drop along the run; the run as a whole bleeds down to the pressure its compressors hold. Flow direction is per terminal (push/suck), not a property of the pipe.
 - **Endpoints required:** terminals only send to another terminal whose address filter matches the package and that the flow allows. No compressor on either end means no dispatch, even with a pressurized run. Delivery drops packages at the destination if no inventory accepts them.
 - **Routing limits:** complete run scans are capped at `MAX_NETWORK_PIPES` (4096); larger runs are rejected rather than half-scanned, so anchors and capacities stay consistent. BFS route searches are capped at `MAX_ROUTE_LENGTH` (256) explored cells and only traverse straight pipe segments along their axis; routes pick the nearest matching endpoint by hop count only, with ties following block iteration order. Routes are fixed at launch—topology changes after launch do not reroute a journey.
 - **Package visual is a non-saved `PneumaticPackageEntity`:** it renders a half-scale Create package box centered in the tube, has no collision/pickup, and is never saved. The journey is authoritative; the visual can be discarded/respawned at any time without item duplication. Journeys pause while their current or destination chunk is unloaded. Breaking a sending terminal discards its journey visuals and always drops the authoritative payload once.

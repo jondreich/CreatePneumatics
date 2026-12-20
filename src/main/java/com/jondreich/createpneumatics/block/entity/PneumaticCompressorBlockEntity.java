@@ -81,7 +81,7 @@ public class PneumaticCompressorBlockEntity extends KineticBlockEntity {
 
         double power = PneumaticMath.compressorPowerFraction(getSpeed());
         double gain = PneumaticMath.fillPerSecond(network.pipeCount(), power) / 20.0;
-        data.addAir(network, gain);
+        data.drive(network, serverLevel.getGameTime(), PneumaticMath.targetAir(network.pipeCount(), power), gain);
     }
 
     /** The cylinder is coupled onto a terminal face other than its door and pipe sides. */

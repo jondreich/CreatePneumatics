@@ -4,6 +4,8 @@ import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
+import com.jondreich.createpneumatics.pneumatic.PneumaticConstants;
+import com.jondreich.createpneumatics.pneumatic.PneumaticMath;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -177,6 +179,55 @@ public class PneumaticCompressorGameTests {
                 .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
                 .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
         for (int i = 1; i <= 3; i++) helper.setBlock(terminal.east(i), xPipe());
+    }
+
+    /**
+     * A compressor holds its run at the pressure its RPM sets: a full run with a 32 RPM compressor bleeds
+     * down to 4 AIR/pipe and stays there instead of sitting at the maximum.
+     */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
+    public static void rpmSetsRunPressure(GameTestHelper helper) {
+        double target = PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(32));
+        if (Math.abs(target - 4) > 1.0e-9) helper.fail("32 RPM should hold 4 AIR/pipe, got " + target);
+        if (PneumaticMath.targetAirPerPipe(PneumaticMath.compressorPowerFraction(128)) != PneumaticConstants.MAX_AIR_PER_PIPE)
+            helper.fail("Full RPM should hold the maximum pressure");
+        if (PneumaticMath.targetAirPerPipe(0) != 0) helper.fail("A stopped compressor should hold nothing");
+
+        BlockPos terminal = new BlockPos(1, 1, 1);
+        for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 1), xPipe());
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
+        CompressorRigs.onTop(helper, terminal, 32, false);
+
+        ServerLevel level = helper.getLevel();
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(2, 1, 1)));
+        PneumaticNetworkData data = PneumaticNetworkData.get(level);
+        data.setAir(network, PneumaticMath.capacity(network.pipeCount()));
+        helper.succeedWhen(() -> {
+            double density = PneumaticMath.airPerPipe(data.getAir(network), network.pipeCount());
+            if (Math.abs(density - target) > 0.01)
+                helper.fail("Run should settle at " + target + " AIR/pipe, reads " + density);
+        });
+    }
+
+    /** With no compressor driving it, a run bleeds BLEED_AIR_PER_PIPE_PER_SECOND per pipe until empty. */
+    @GameTest(template = "empty_7x3x3")
+    public static void idleRunBleeds(GameTestHelper helper) {
+        for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 1), xPipe());
+        ServerLevel level = helper.getLevel();
+        PneumaticNetwork.Network network = PneumaticNetwork.scan(level, helper.absolutePos(new BlockPos(2, 1, 1)));
+        PneumaticNetworkData data = PneumaticNetworkData.get(level);
+        double full = PneumaticMath.capacity(network.pipeCount());
+        data.setAir(network, full);
+        helper.runAfterDelay(20, () -> {
+            double expected = full - PneumaticConstants.BLEED_AIR_PER_PIPE_PER_SECOND * network.pipeCount();
+            double perTick = PneumaticConstants.BLEED_AIR_PER_PIPE_PER_SECOND * network.pipeCount() / 20.0;
+            double air = data.getAir(network);
+            if (Math.abs(air - expected) > perTick + 1.0e-9)
+                helper.fail("After one idle second the run should hold about " + expected + " AIR, got " + air);
+            helper.succeed();
+        });
     }
 
     static BlockState xPipe() {

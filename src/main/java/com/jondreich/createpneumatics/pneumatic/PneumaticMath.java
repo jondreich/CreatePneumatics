@@ -10,7 +10,9 @@ package com.jondreich.createpneumatics.pneumatic;
  *   capacity(run)   = MAX_AIR_PER_PIPE × pipes
  *   fill rate(run)  = AIR_PER_PIPE_PER_SECOND_AT_FULL_RPM × pipes × speedFraction
  *   AIR per pipe    = air / pipes
+ *   target          = MIN_AIR_PER_PIPE + (MAX_AIR_PER_PIPE − MIN_AIR_PER_PIPE) × power   (per pipe)
  * </pre>
+ * Compressors fill up to the target their RPM sets; air above it bleeds away.
  */
 public final class PneumaticMath {
     private PneumaticMath() {}
@@ -101,6 +103,30 @@ public final class PneumaticMath {
     /** Remaining AIR after a trip, never below 0. */
     public static double afterTrip(double air, int routeBlocks) {
         return Math.max(0, air - tripCost(routeBlocks));
+    }
+
+    /**
+     * Pressure density (AIR per pipe) compressors with the given summed power hold their run at: 0 when
+     * stopped, then from {@link PneumaticConstants#MIN_AIR_PER_PIPE} at the slowest turn rising linearly to
+     * {@link PneumaticConstants#MAX_AIR_PER_PIPE} at full power.
+     */
+    public static double targetAirPerPipe(double power) {
+        if (!(power > 0)) return 0;
+        double span = PneumaticConstants.MAX_AIR_PER_PIPE - PneumaticConstants.MIN_AIR_PER_PIPE;
+        return PneumaticConstants.MIN_AIR_PER_PIPE + span * Math.min(1, power);
+    }
+
+    /** AIR a run holds when its compressors' summed power is {@code power}. */
+    public static double targetAir(int pipeCount, double power) {
+        if (pipeCount <= 0) return 0;
+        return targetAirPerPipe(power) * pipeCount;
+    }
+
+    /** AIR after bleeding for {@code ticks} towards {@code targetAir}; air at or below the target is kept. */
+    public static double bleedTick(double air, int pipeCount, double targetAir, int ticks) {
+        if (air <= targetAir) return air;
+        double bled = (double) PneumaticConstants.BLEED_AIR_PER_PIPE_PER_SECOND * Math.max(1, pipeCount) * (ticks / 20.0);
+        return Math.max(Math.max(0, targetAir), air - bled);
     }
 
     /** AIR after one tick of filling at the run's rate, clamped to capacity. */

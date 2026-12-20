@@ -1,5 +1,9 @@
 package com.jondreich.createpneumatics;
 
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraft.server.level.ServerLevel;
+import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -32,7 +36,15 @@ public class CreatePneumatics {
         ModCreativeTabs.register(modEventBus);
         ModMenus.register(modEventBus);
         modEventBus.addListener(CreatePneumatics::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(CreatePneumatics::bleedPressure);
         LOGGER.info("Create Pneumatics initialized");
+    }
+
+    /** Once per server level tick, runs bleed air above what their compressors hold them at. */
+    private static void bleedPressure(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            PneumaticNetworkData.get(level).tick(level.getGameTime());
+        }
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
