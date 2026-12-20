@@ -1,6 +1,6 @@
 ---
 name: minecraft-ponder
-description: Add and verify Create/Ponder tutorial scenes for a NeoForge 1.21.1 Create addon. Use when implementing Ponder scenes, tags, schematics, or lang keys, or when debugging Ponder scenes that fail to load or render blank. Covers Ponder 1.0.82 + Create 6.0.10 APIs and the verified HeadlessMc visual check workflow.
+description: Add and verify Create/Ponder tutorial scenes and Minecraft advancements for a NeoForge 1.21.1 Create addon. Use when implementing Ponder scenes, tags, schematics, lang keys, or the advancement progression, or when debugging Ponder scenes/advancements that fail to load. Covers Ponder 1.0.82 + Create 6.0.10 APIs and the verified HeadlessMc visual check workflow.
 ---
 
 # Minecraft Ponder scenes (Ponder 1.0.82 / Create 6.0.10)
@@ -69,7 +69,44 @@ NBT structure format (MC 1.21.1): gzip root compound (`""`) with `size` int list
   - `<modid>.ponder.<sceneId>.text_1`, `.text_2`, ... in the exact order of `.text(...)` calls (1-based)
   - `<modid>.ponder.tag.<tag>` and `<modid>.ponder.tag.<tag>.description`
 
-## 4. Verify in the real client
+## 4. Advancements alongside Ponder
+
+**Keep advancements in sync with Ponder and block/item changes.** Whenever a block/item, recipe, or Ponder scene is added or renamed, add or update the corresponding advancement JSON and lang keys in the same change. The advancement tree is the player's checklist for what to build next; Ponder explains how each machine works.
+
+### Conventions researched from Create and installed Create addons
+
+- **Create** (`create:root` and 100+ nodes): root has no parent, `background: create:textures/gui/advancements.png`, `show_toast: false`, `announce_to_chat: false`; uses `minecraft:inventory_changed` with `conditions.items` for obtain-item guide steps, plus builtin `create:*_builtin` triggers for actual actions; descriptions carry `"color": "#DBA213"` and nodes use `"requirements": [["0"]]`, `"sends_telemetry_event": true`, icons as `{"count": 1, "id": "..."}`.
+- **Create Connected** (installed modpack example): own root tab with `create:textures/gui/advancements.png`, `minecraft:inventory_changed`/`minecraft:placed_block` (with `location` + `minecraft:block_state_property` condition), and custom `*_builtin` triggers registered via `RegisterEvent` on `BuiltInRegistries.TRIGGER_TYPES` (see `Create.foundation.advancement.SimpleCreateTrigger`). Uses `frame: goal` / `hidden: true` for optional challenges.
+- **Trading Floor** (installed modpack example): addon advancements may instead attach to `create:root` as parent to live in Create's tab; choose this only when the addon is a small add-on branch, otherwise use an own tab for a multi-step build guide.
+- **Vanilla** (`data/minecraft/advancement/...`): `frame` defaults to `task`; `goal`/`challenge` are optional highlights; `requirements` groups alternatives (e.g. Create's `wrench_goggles` uses `[["0"],["1"]]` to require both items).
+
+### This repo's advancement pattern
+
+Data files live in `src/main/resources/data/create_pneumatics/advancement/*.json`; lang keys are `advancement.create_pneumatics.<id>` and `.desc` in `en_us.json`.
+
+Current progression (guide build order, optional gauge branch):
+
+| Node | Parent | Trigger | Purpose |
+|---|---|---|---|
+| `root` | none (tab, Create background) | `inventory_changed` pipe | Obtain Pressurized Fluid Pipe |
+| `terminal` | `root` | `inventory_changed` terminal | Craft the package doorway |
+| `compressor` | `terminal` | `inventory_changed` compressor | Craft the pressure source |
+| `gauge` | `compressor` | `inventory_changed` gauge | Optional: read supply/speed |
+| `return_to_sender` | `compressor` | custom `create_pneumatics:package_sent` | Launch a package through a terminal |
+| `full_speed` | `return_to_sender` | custom `create_pneumatics:max_speed` | Launch at 16 blocks/s (goal frame) |
+
+Custom triggers: `ModTriggers` (`advancement/ModTriggers.java`) registers simple `SimpleCriterionTrigger` instances in `RegisterEvent` when the registry is `BuiltInRegistries.TRIGGER_TYPES`; each has a no-condition criteria JSON `"trigger": "create_pneumatics:<id>"`. Server code calls `ModTriggers.onPackageLaunched(level, sourcePos, speed)` from `PneumaticTransport.launch`, awarding nearby `ServerPlayer`s within 64 blocks. Fire parent triggers before child triggers in the same event (`PACKAGE_SENT` then `MAX_SPEED`) so a max-speed launch unlocks both.
+
+Add/edit advancements checklist:
+
+1. Add/update JSON under `data/<modid>/advancement/`; use an existing `parent` chain so new nodes are reachable. If a new root tab is added, give it `background`, `show_toast: false`, `announce_to_chat: false` and a real icon.
+2. Add matching `advancement.<modid>.<name>` and `.desc` lang keys; keep descriptions aligned with the Ponder scene and actual mechanics/numbers.
+3. For custom triggers: register the trigger (id = `<modid>:<name>`), call it from the server-side action with an appropriate nearby-player radius, and add the `"trigger"` criterion JSON.
+4. Add or extend `AdvancementGameTests`: verify every node loads, parent chain/root background, non-empty icon/title/description, `goal` frames, custom trigger IDs in `BuiltInRegistries.TRIGGER_TYPES`, and hooks are safe with no players.
+5. Run `./gradlew build` and `bash scripts/run-gametests.sh`; optionally check the Advancements screen in the rendered client (all nodes visible/reachable, no missing icons/translations).
+6. Re-check Ponder text/lang keys alongside the advancements so instructions and achievements tell the same story.
+
+## 5. Verify in the real client
 
 1. `./gradlew build && bash scripts/run-gametests.sh`
 2. Copy `build/libs/create_pneumatics-0.1.0.jar` to the HeadlessMc profile `mods/` dir (`~/Library/Application Support/headlessmc/client/cp-test/mods/`).

@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics;
 
+import com.jondreich.createpneumatics.advancement.ModTriggers;
 import com.jondreich.createpneumatics.registry.ModBlockEntities;
 import com.jondreich.createpneumatics.registry.ModEntities;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -29,6 +30,7 @@ public class CreatePneumatics {
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModMenus.register(modEventBus);
+        ModTriggers.register(modEventBus);
         LOGGER.info("Create Pneumatics initialized");
     }
 }

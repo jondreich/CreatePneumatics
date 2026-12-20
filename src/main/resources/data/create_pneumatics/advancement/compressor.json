@@ -1,0 +1,35 @@
+{
+  "parent": "create_pneumatics:terminal",
+  "criteria": {
+    "0": {
+      "conditions": {
+        "items": [
+          {
+            "items": "create_pneumatics:pneumatic_compressor"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "color": "#DBA213",
+      "translate": "advancement.create_pneumatics.compressor.desc"
+    },
+    "icon": {
+      "count": 1,
+      "id": "create_pneumatics:pneumatic_compressor"
+    },
+    "title": {
+      "translate": "advancement.create_pneumatics.compressor"
+    }
+  },
+  "requirements": [
+    [
+      "0"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

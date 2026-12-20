@@ -1,0 +1,28 @@
+{
+  "parent": "create_pneumatics:compressor",
+  "criteria": {
+    "0": {
+      "trigger": "create_pneumatics:package_sent"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "color": "#DBA213",
+      "translate": "advancement.create_pneumatics.return_to_sender.desc"
+    },
+    "icon": {
+      "count": 1,
+      "id": "create:cardboard_package_12x12"
+    },
+    "title": {
+      "translate": "advancement.create_pneumatics.return_to_sender"
+    }
+  },
+  "requirements": [
+    [
+      "0"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

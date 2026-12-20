@@ -28,5 +28,17 @@
   "create_pneumatics.ponder.pneumatic_terminal.text_3": "A compressor sets the direction: pushing, its terminal sends; sucking, it receives",
   "create_pneumatics.ponder.pneumatic_terminal.text_4": "Packages go to the nearest terminal that can receive them, which unloads them into an adjacent inventory",
   "create_pneumatics.gui.pneumatic_terminal.door_slot": "Door slot",
-  "create_pneumatics.gui.pneumatic_terminal.door_slot_hint": "Holds one package until it is dispatched"
+  "create_pneumatics.gui.pneumatic_terminal.door_slot_hint": "Holds one package until it is dispatched",
+  "advancement.create_pneumatics.root": "Pneumatic Post",
+  "advancement.create_pneumatics.root.desc": "Obtain a Pressurized Fluid Pipe to begin building your pneumatic tube network",
+  "advancement.create_pneumatics.terminal": "Special Delivery",
+  "advancement.create_pneumatics.terminal.desc": "Craft a Pneumatic Terminal to send and receive packages through brass tubes",
+  "advancement.create_pneumatics.compressor": "Air Apparent",
+  "advancement.create_pneumatics.compressor.desc": "Craft a Pneumatic Compressor and couple it onto a terminal to supply pressure",
+  "advancement.create_pneumatics.gauge": "Read the Room",
+  "advancement.create_pneumatics.gauge.desc": "Craft a Pneumatic Gauge to read a run's supply, tube length, packages in tube and package speed",
+  "advancement.create_pneumatics.return_to_sender": "Return to Sender",
+  "advancement.create_pneumatics.return_to_sender.desc": "Send a Create package through a Pneumatic Terminal's pressurized tube run",
+  "advancement.create_pneumatics.full_speed": "Blown Away",
+  "advancement.create_pneumatics.full_speed.desc": "Launch a package at the maximum 16 blocks/s"
 }
