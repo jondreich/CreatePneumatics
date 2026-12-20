@@ -279,7 +279,12 @@ public final class PneumaticTransport {
 
             // Compressors can change direction mid-flight: follow the air the way it goes now.
             if (level.getGameTime() % HEADING_INTERVAL_TICKS == 0) followFlow(level);
-            if (stalled) return false;
+            if (stalled) {
+                carrier.setDeltaMovement(Vec3.ZERO);
+                return false;
+            }
+
+            Vec3 before = currentPosition();
 
             double next = Math.min(progressBlocks + speedBlocksPerSecond / 20.0, stopLimit(level));
             if (next > progressBlocks) progressBlocks = next;
@@ -294,7 +299,8 @@ public final class PneumaticTransport {
             Vec3 pos = currentPosition();
             carrier.setNoGravity(true);
             carrier.setInvulnerable(true);
-            carrier.setDeltaMovement(Vec3.ZERO);
+            // The per-tick step lets clients carry the box forward between position updates.
+            carrier.setDeltaMovement(pos.subtract(before));
             carrier.setPos(pos.x, pos.y, pos.z);
             return false;
         }
