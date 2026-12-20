@@ -1,5 +1,6 @@
 package com.jondreich.createpneumatics.pneumatic;
 
+import com.jondreich.createpneumatics.advancement.ModTriggers;
 import com.jondreich.createpneumatics.entity.PneumaticPackageEntity;
 import com.jondreich.createpneumatics.registry.ModEntities;
 import com.simibubi.create.content.logistics.box.PackageEntity;
@@ -139,6 +140,7 @@ public final class PneumaticTransport {
 
         Journey journey = new Journey(route, payload.copy(), speed);
         journey.ensureCarrier(level);
+        ModTriggers.onPackageLaunched(level, sourceDevice, speed);
         return Optional.of(journey);
     }
 

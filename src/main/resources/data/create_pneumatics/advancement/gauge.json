@@ -1,0 +1,35 @@
+{
+  "parent": "create_pneumatics:compressor",
+  "criteria": {
+    "0": {
+      "conditions": {
+        "items": [
+          {
+            "items": "create_pneumatics:pneumatic_gauge"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "color": "#DBA213",
+      "translate": "advancement.create_pneumatics.gauge.desc"
+    },
+    "icon": {
+      "count": 1,
+      "id": "create_pneumatics:pneumatic_gauge"
+    },
+    "title": {
+      "translate": "advancement.create_pneumatics.gauge"
+    }
+  },
+  "requirements": [
+    [
+      "0"
+    ]
+  ],
+  "sends_telemetry_event": true
+}
