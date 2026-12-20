@@ -220,7 +220,7 @@ public final class PneumaticPonderScenes {
                 .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(util.vector().blockSurface(compPos, Direction.WEST))
-                .text("Drive it with a shaft from either side, and leave an air block beside it");
+                .text("Drive it with a shaft from either side, and leave air beside one of its small intake ports");
         scene.idle(80);
 
         scene.overlay().showText(70)

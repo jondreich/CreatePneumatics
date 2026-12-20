@@ -18,7 +18,7 @@ final class CompressorRigs {
     /**
      * Stands a compressor on top of {@code terminal}, cylinder down and shaft along X, driven by a creative motor
      * on its east side. Positive {@code rpm} pushes (the terminal sends); negative sucks (it receives). With
-     * {@code sealIntake} its free faces are walled with stone, so it sets the flow but adds no AIR.
+     * {@code sealIntake} its intake faces are walled with stone, so it sets the flow but adds no supply.
      */
     static BlockPos onTop(GameTestHelper helper, BlockPos terminal, int rpm, boolean sealIntake) {
         BlockPos compressor = terminal.above();

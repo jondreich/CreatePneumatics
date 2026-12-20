@@ -52,7 +52,7 @@ public class PneumaticCompressorGameTests {
         });
     }
 
-    /** Without an adjacent air block the compressor adds no supply, but its rotation still sets flow. */
+    /** With all intake faces blocked the compressor adds no supply, but its rotation still sets flow. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
     public static void blockedCompressorAddsNoSupplyButSetsFlow(GameTestHelper helper) {
         BlockPos terminal = new BlockPos(1, 1, 1);
@@ -67,7 +67,7 @@ public class PneumaticCompressorGameTests {
         helper.runAfterDelay(20, () -> {
             PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
             if (be.getSpeed() == 0) helper.fail("Compressor is not spinning, so the test proves nothing", compressor);
-            if (be.hasAdjacentAir(level)) helper.fail("Sealed compressor should have no adjacent air", compressor);
+            if (be.hasAdjacentAir(level)) helper.fail("Sealed compressor should have no open intake", compressor);
             PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
             if (PneumaticNetwork.supplyRpm(level, network) > 1.0e-6)
                 helper.fail("Blocked compressor should contribute no supply");

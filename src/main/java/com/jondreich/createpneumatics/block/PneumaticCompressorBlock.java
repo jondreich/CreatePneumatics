@@ -20,6 +20,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Kinetic compressor built like a small brass steam engine. Its cylinder points at the {@code facing} side,
  * where it couples onto a Pneumatic Terminal (on any terminal face but the door and the pipe). A crankshaft
@@ -27,7 +30,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
  * cylinder points up or down, {@code shaft_x} picks whether the shaft runs along X or Z.
  *
  * <p>Turning at positive RPM it pushes: its terminal sends packages. At negative RPM it sucks: its terminal
- * receives them. Either way its absolute RPM, capped at 256, adds to the supply of the terminal's pipe run.
+ * receives them. Either way its absolute RPM, capped at 256, adds to the supply of the terminal's pipe run,
+ * provided at least one of its three small air intake faces (all faces except {@code facing} and the shaft
+ * faces) has an adjacent air block.
  */
 public class PneumaticCompressorBlock extends DirectionalKineticBlock implements IBE<PneumaticCompressorBlockEntity> {
     /** The cylinder is coupled onto a terminal, so the model draws the neck and flange into it. */
@@ -57,6 +62,26 @@ public class PneumaticCompressorBlock extends DirectionalKineticBlock implements
 
     public static Axis shaftAxis(BlockState state) {
         return shaftAxis(state.getValue(FACING), state.getValue(SHAFT_X));
+    }
+
+    /**
+     * The three faces that carry small air intake ports: every face except the terminal-facing side and
+     * the two shaft sides. For a horizontal compressor these are the back, top and bottom; for a vertical
+     * one they are its top/bottom (away from the terminal) and the two sides perpendicular to the shaft.
+     */
+    public static List<Direction> intakeFaces(BlockState state) {
+        Direction facing = state.getValue(FACING);
+        Axis shaft = shaftAxis(state);
+        List<Direction> faces = new ArrayList<>(3);
+        for (Direction direction : Direction.values()) {
+            if (direction != facing && direction.getAxis() != shaft) faces.add(direction);
+        }
+        return faces;
+    }
+
+    /** True when {@code face} is one of the three small air intake faces. */
+    public static boolean isIntakeFace(BlockState state, Direction face) {
+        return face != state.getValue(FACING) && face.getAxis() != shaftAxis(state);
     }
 
     @Override

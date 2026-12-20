@@ -143,7 +143,7 @@ public final class PneumaticNetwork {
 
     /**
      * Total supply RPM of a run: the sum of the capped absolute RPM of every compressor coupled onto
-     * a terminal attached to one of the run's glass pipes. Sealed compressors (no adjacent air) add 0.
+     * a terminal attached to one of the run's glass pipes. Sealed compressors (all intake faces blocked) add 0.
      */
     public static double supplyRpm(ServerLevel level, Network network) {
         if (network == null) return 0;
