@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a bug in Create Pneumatics.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug.
+
+        Tip: the in-game **Report a Bug** button in the pause menu automatically captures a screenshot and fills in your system information. Use it when you can; otherwise fill in the fields below.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, what did you expect to happen, and how can it be reproduced?
+      placeholder: |
+        Describe the bug, including steps to reproduce if you can.
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Drag and drop or paste an image here, or link to an image or GitHub gist.
+      placeholder: Paste or drag an image here, or paste an image/gist link.
+    validations:
+      required: false
+
+  - type: textarea
+    id: system-information
+    attributes:
+      label: System Information
+      description: Versions and hardware details. Replace the examples with your own values.
+      placeholder: |
+        - Create Pneumatics: 0.1.0
+        - Minecraft: 1.21.1
+        - NeoForge: 21.1.268
+        - Create: 6.0.10
+        - Java: 21.0.5 (Eclipse Adoptium)
+        - OS: Windows 11 (amd64)
+        - GPU: NVIDIA GeForce RTX 3060 (OpenGL 4.6.0)
+        - Window size: 1280x720
+    validations:
+      required: true
