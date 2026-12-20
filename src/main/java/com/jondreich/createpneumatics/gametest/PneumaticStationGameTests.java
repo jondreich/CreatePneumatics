@@ -19,6 +19,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -266,6 +267,96 @@ public class PneumaticStationGameTests {
                             + " of 3 Home packages after the station cleared", CHEST_B);
             });
         });
+    }
+
+    /** A station holding a package powers a lamp beside it, and the lamp goes out once the package drops. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 300)
+    public static void holdingStationGivesRedstoneSignal(GameTestHelper helper) {
+        BlockPos lamp = STATION.south();
+        helper.setBlock(UNDER_STATION, Blocks.STONE);
+        helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        PneumaticStationBlockEntity station = buildRun(helper, Direction.DOWN);
+        setFilter(station, "Depot");
+        helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, false);
+        send(helper, box("Depot"));
+
+        helper.succeedWhen(() -> {
+            helper.assertBlockProperty(STATION, PneumaticStationBlock.POWER, 15);
+            helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, true);
+        });
+    }
+
+    /** Once the held package drops, the station stops powering the lamp. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 300)
+    public static void stationSignalStopsWhenPackageDrops(GameTestHelper helper) {
+        BlockPos lamp = STATION.south();
+        helper.setBlock(UNDER_STATION, Blocks.STONE);
+        helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        PneumaticStationBlockEntity station = buildRun(helper, Direction.DOWN);
+        setFilter(station, "Depot");
+        station.setHeld(box("Depot"));
+
+        helper.runAfterDelay(20, () -> {
+            helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, true);
+            helper.setBlock(UNDER_STATION, Blocks.CHEST);
+            helper.succeedWhen(() -> {
+                if (packagesIn(helper, UNDER_STATION, "Depot") != 1)
+                    helper.fail("The station has not dropped its Depot package", UNDER_STATION);
+                helper.assertBlockProperty(STATION, PneumaticStationBlock.POWER, 0);
+                helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, false);
+            });
+        });
+    }
+
+    /** A package dropping out of the door gives a 2 redstone tick pulse of 15. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 300)
+    public static void ejectionPulsesFullSignal(GameTestHelper helper) {
+        helper.setBlock(UNDER_STATION, Blocks.CHEST);
+        PneumaticStationBlockEntity station = buildRun(helper, Direction.DOWN);
+        setFilter(station, "Depot");
+        int[] powered = recordPower(helper);
+        send(helper, box("Depot"));
+
+        helper.succeedWhen(() -> {
+            if (packagesIn(helper, UNDER_STATION, "Depot") != 1)
+                helper.fail("The chest under the station has not received the Depot package", UNDER_STATION);
+            assertOnePulse(helper, powered, 15);
+        });
+    }
+
+    /** A package passing through the station gives a 2 redstone tick pulse of 1. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 300)
+    public static void passingPackagePulsesWeakSignal(GameTestHelper helper) {
+        PneumaticStationBlockEntity station = buildRun(helper, Direction.DOWN);
+        setFilter(station, "Depot");
+        int[] powered = recordPower(helper);
+        send(helper, box("Home"));
+
+        helper.succeedWhen(() -> {
+            if (packagesIn(helper, CHEST_B, "Home") != 1)
+                helper.fail("Terminal B has not received the Home package", CHEST_B);
+            assertOnePulse(helper, powered, 1);
+        });
+    }
+
+    /** Counts, each tick, the ticks the station gave each signal strength; index 16 is the strongest seen. */
+    private static int[] recordPower(GameTestHelper helper) {
+        int[] powered = new int[17];
+        helper.onEachTick(() -> {
+            int power = helper.getBlockState(STATION).getValue(PneumaticStationBlock.POWER);
+            powered[power]++;
+            powered[16] = Math.max(powered[16], power);
+        });
+        return powered;
+    }
+
+    /** Checks the station has gone quiet after one pulse of {@code strength} lasting 2 redstone ticks. */
+    private static void assertOnePulse(GameTestHelper helper, int[] powered, int strength) {
+        if (powered[16] != strength)
+            helper.fail("Expected a pulse of " + strength + ", strongest signal was " + powered[16], STATION);
+        if (powered[strength] < 3 || powered[strength] > 5)
+            helper.fail("Expected a pulse of about 4 game ticks, got " + powered[strength], STATION);
+        helper.assertBlockProperty(STATION, PneumaticStationBlock.POWER, 0);
     }
 
     /**

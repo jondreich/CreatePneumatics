@@ -287,7 +287,10 @@ public final class PneumaticTransport {
             Vec3 before = currentPosition();
 
             double next = Math.min(progressBlocks + speedBlocksPerSecond / 20.0, stopLimit(level));
-            if (next > progressBlocks) progressBlocks = next;
+            if (next > progressBlocks) {
+                signalPassedStations(level, progressBlocks, next);
+                progressBlocks = next;
+            }
 
             if (progressBlocks >= totalBlocks()) {
                 carrier.discard();
@@ -321,6 +324,15 @@ public final class PneumaticTransport {
          * How far this package may get this tick: up to its destination, but short of a station ahead that is
          * holding a package, and {@link #SPACING} behind the next package ahead in the run.
          */
+        /** Pulses each station on the way (not the destination) whose cell the package left between {@code from} and {@code to}. */
+        private void signalPassedStations(ServerLevel level, double from, double to) {
+            for (int i = Math.max(0, (int) Math.floor(from - 0.5)); i < pipes.size() && i + 0.5 <= to; i++) {
+                if (from < i + 0.5 && level.isLoaded(pipes.get(i))
+                        && level.getBlockEntity(pipes.get(i)) instanceof PneumaticStationBlockEntity station)
+                    station.pulse(PneumaticStationBlockEntity.PASS_SIGNAL);
+            }
+        }
+
         private double stopLimit(ServerLevel level) {
             double limit = totalBlocks();
             for (int i = (int) Math.ceil(progressBlocks); i <= pipes.size(); i++) {

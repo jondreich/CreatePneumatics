@@ -58,6 +58,9 @@ public class PneumaticStationBlockEntity extends SmartBlockEntity implements Car
     /** Client-only: whether a package is held, for goggles, and ticks left in the door cycle. */
     private boolean displayedHolding;
     private int doorTicks;
+    /** Server-only: game ticks left in the current redstone pulse, and its strength. */
+    private int pulseTicks;
+    private int pulseStrength;
 
     public PneumaticStationBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -84,6 +87,31 @@ public class PneumaticStationBlockEntity extends SmartBlockEntity implements Car
         held = stack.copy();
         setChanged();
         sendData();
+        updatePower();
+    }
+
+    /** Signal for a package dropping out of the door. */
+    public static final int EJECT_SIGNAL = 15;
+    /** Signal for a package passing through the station. */
+    public static final int PASS_SIGNAL = 1;
+    /** Length of a pulse: 2 redstone ticks. */
+    private static final int PULSE_TICKS = 4;
+
+    /** Starts a {@link #PULSE_TICKS} pulse of {@code strength}; a stronger pulse already running wins. */
+    public void pulse(int strength) {
+        if (pulseTicks <= 0 || strength >= pulseStrength) pulseStrength = strength;
+        pulseTicks = PULSE_TICKS;
+        updatePower();
+    }
+
+    /** Sets the block's {@code power}: 15 while it holds a package, else any pulse that is running. */
+    private void updatePower() {
+        if (!(level instanceof ServerLevel)) return;
+        BlockState state = getBlockState();
+        if (!state.hasProperty(PneumaticStationBlock.POWER)) return;
+        int power = Math.max(held.isEmpty() ? 0 : 15, pulseTicks > 0 ? pulseStrength : 0);
+        if (state.getValue(PneumaticStationBlock.POWER) != power)
+            level.setBlock(worldPosition, state.setValue(PneumaticStationBlock.POWER, power), Block.UPDATE_ALL);
     }
 
     /** Whether the station has a filter set and the filter matches the package's address. */
@@ -111,6 +139,7 @@ public class PneumaticStationBlockEntity extends SmartBlockEntity implements Car
         }
         // Only reachable if two packages arrived together: drop it now, or set it down outside the door.
         if (!drop(serverLevel, payload.copy())) popOutside(serverLevel, payload.copy());
+        pulse(EJECT_SIGNAL);
         return true;
     }
 
@@ -123,6 +152,7 @@ public class PneumaticStationBlockEntity extends SmartBlockEntity implements Car
             return;
         }
         if (!(level instanceof ServerLevel serverLevel)) return;
+        if (pulseTicks > 0 && --pulseTicks == 0) updatePower();
         tickJourneys(serverLevel);
         if (++transferCounter >= PneumaticConstants.TRANSFER_INTERVAL_TICKS) {
             transferCounter = 0;
@@ -154,6 +184,7 @@ public class PneumaticStationBlockEntity extends SmartBlockEntity implements Car
             held = ItemStack.EMPTY;
             setChanged();
             sendData();
+            pulse(EJECT_SIGNAL);
         }
     }
 

@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -35,13 +36,17 @@ import java.util.Map;
  * Inline package station: a bulky brass section of a pressurized run, like the gauge, with a door on one
  * side. It joins other tube cells only along {@code axis} and counts as two cells of tube length. Packages
  * matching its Package Filter stop here and drop out through the {@code door}, which never faces along the
- * axis; a wrench turns the door a quarter turn around the axis.
+ * axis; a wrench turns the door a quarter turn around the axis. Its {@code power} is the redstone signal
+ * it gives on every side and to comparators: 15 while it holds a package, and a 2 redstone tick pulse
+ * for each package that goes through it (15 when one drops out of the door, 1 when one passes by).
  */
 public class PneumaticStationBlock extends Block implements IBE<PneumaticStationBlockEntity>, IWrenchable {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final DirectionProperty DOOR = DirectionProperty.create("door");
     /** A pipe leads straight away from the door, so the doorway becomes a collar the pipe joins. */
     public static final BooleanProperty DOOR_PIPE = BooleanProperty.create("door_pipe");
+    /** The redstone signal the station gives; see the class comment. */
+    public static final IntegerProperty POWER = BlockStateProperties.POWER;
 
     private static final Map<Direction.Axis, VoxelShape> SHAPES = new EnumMap<>(Direction.Axis.class);
 
@@ -55,12 +60,12 @@ public class PneumaticStationBlock extends Block implements IBE<PneumaticStation
     public PneumaticStationBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.X).setValue(DOOR, Direction.DOWN)
-                .setValue(DOOR_PIPE, false));
+                .setValue(DOOR_PIPE, false).setValue(POWER, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS, DOOR, DOOR_PIPE);
+        builder.add(AXIS, DOOR, DOOR_PIPE, POWER);
     }
 
     /** The door a station along {@code axis} starts with: down in a horizontal run, else towards {@code facingPlayer}. */
@@ -134,6 +139,26 @@ public class PneumaticStationBlock extends Block implements IBE<PneumaticStation
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(DOOR, mirror.mirror(state.getValue(DOOR)));
+    }
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(POWER);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return state.getValue(POWER);
     }
 
     @Override
