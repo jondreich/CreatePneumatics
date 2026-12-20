@@ -1,6 +1,7 @@
 package com.jondreich.createpneumatics.gametest;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
+import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
 import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticTerminalBlockEntity;
 import com.jondreich.createpneumatics.registry.ModBlocks;
@@ -96,6 +97,34 @@ public class PneumaticTerminalGameTests {
         if (front != Direction.SOUTH) helper.fail("Wrench should skip the pipe side; door is now " + front, terminal);
         if (be.getItemHandler(null).getStackInSlot(0).isEmpty())
             helper.fail("Wrenching took the buffered package out", terminal);
+        helper.succeed();
+    }
+
+    /** The door never ends up on a side a compressor is coupled onto, when placed or when wrenched. */
+    @GameTest(template = "empty_7x3x3")
+    public static void terminalDoorAvoidsCompressors(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(3, 1, 1);
+        placePipe(helper, terminal.east(), Direction.Axis.X);
+        helper.setBlock(terminal.west(), ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
+                .setValue(PneumaticCompressorBlock.FACING, Direction.EAST));
+
+        // The player stands west, behind the compressor, so the door moves on clockwise to north.
+        // Give the click a solid floor, or the placement would replace the air below instead.
+        helper.setBlock(terminal.below(), Blocks.STONE);
+        expect(helper, placementState(helper, terminal, Direction.WEST), Direction.EAST, Direction.NORTH);
+
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack());
+        BlockPos abs = helper.absolutePos(terminal);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false);
+        BlockState state = helper.getBlockState(terminal);
+        // South turns clockwise to west, where the compressor is, so the door goes on to north.
+        ((PneumaticTerminalBlock) state.getBlock()).onWrenched(state, new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        Direction front = helper.getBlockState(terminal).getValue(PneumaticTerminalBlock.FRONT);
+        if (front != Direction.NORTH) helper.fail("Wrench should skip the compressor side; door is now " + front, terminal);
         helper.succeed();
     }
 

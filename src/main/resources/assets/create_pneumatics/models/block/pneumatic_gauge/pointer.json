@@ -1,0 +1,68 @@
+{
+	"textures": {
+		"dial": "create_pneumatics:block/pneumatic_gauge_dial",
+		"particle": "create_pneumatics:block/pneumatic_gauge"
+	},
+	"elements": [
+		{
+			"name": "Pointer",
+			"from": [
+				14.4,
+				6.9,
+				7.75
+			],
+			"to": [
+				14.65,
+				9.1,
+				8.25
+			],
+			"faces": {
+				"east": {
+					"uv": [
+						0,
+						8,
+						1,
+						10
+					],
+					"texture": "#dial"
+				},
+				"north": {
+					"uv": [
+						0,
+						8,
+						1,
+						10
+					],
+					"texture": "#dial"
+				},
+				"south": {
+					"uv": [
+						0,
+						8,
+						1,
+						10
+					],
+					"texture": "#dial"
+				},
+				"up": {
+					"uv": [
+						0,
+						8,
+						1,
+						9
+					],
+					"texture": "#dial"
+				},
+				"down": {
+					"uv": [
+						0,
+						9,
+						1,
+						10
+					],
+					"texture": "#dial"
+				}
+			}
+		}
+	]
+}

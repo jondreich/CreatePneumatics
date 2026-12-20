@@ -6,7 +6,7 @@ This document describes how the Create Pneumatics package-transport system works
 
 A connected run of straight brass pipes is a **run** (a network). Each run has exactly one scalar `AIR` value stored in the level's `SavedData`. There are no per-pipe pressure counters and no fluid-style simulation inside the pipes.
 
-A run is made of tube cells: glass pipe segments and inline gauges. Compressors and terminals attach by adjacency and are not part of the graph. Terminals use any adjacent glass pipe cell and look up that pipe's run; a compressor feeds only the pipe it clamps across its `facing` side, and only while that pipe's `AXIS` is parallel to its shaft. Pipe segments are a single straight brass glass block and, like gauges, only join other tube cells along their `AXIS` (there are no corner turns or side branches). A gauge counts towards its run's pipe count and capacity, and routes pass through it. Only Create packages (`PackageItem`) can enter the pneumatic system.
+A run is made of tube cells: glass pipe segments and inline gauges. Compressors and terminals attach by adjacency and are not part of the graph. Terminals use any adjacent glass pipe cell and look up that pipe's run. A compressor never touches pipes: it couples onto the terminal its cylinder (`facing`, any of the 6 directions) points at, provided the touched face is neither the terminal's door (`front`) nor its pipe side (`facing`), and feeds that terminal's run. Pipe segments are a single straight brass glass block and, like gauges, only join other tube cells along their `AXIS` (there are no corner turns or side branches). A gauge counts towards its run's pipe count and capacity, and routes pass through it. Only Create packages (`PackageItem`) can enter the pneumatic system.
 
 ### Constants and formulas
 
@@ -31,7 +31,7 @@ With `p = pipeCount`:
 
 - **Capacity:** `capacity = MAX_AIR_PER_PIPE × p = 10p` AIR. Stored air is clamped to `[0, capacity]`.
 - **Density:** `density = air / p` AIR per pipe. This is the quantity that controls thresholds and speed.
-- **Compressor power fraction:** `f = min(1, |rpm| / 128)`, and 0 when stopped. Faster than 128 RPM is clamped to 100%.
+- **Compressor power fraction:** `f = min(1, |rpm| / 128)`, and 0 when stopped. Faster than 128 RPM is clamped to 100%. The sign does not change the fill rate; it sets the flow (see *One-way flow*).
 - **Fill rate:** `fillPerSecond = 4 × p × f` AIR/s for one compressor. Multiple compressors on the same run simply each add their own contribution, so a run with several compressors fills at the sum of their rates. Each tick a compressor adds `fillPerSecond / 20` AIR.
 - **Fill time from empty to full:** `10p / (4p × f) = 2.5 / f` seconds. With one full-speed compressor this is always 2.5 s, regardless of run length, because capacity and fill rate both scale with pipe count.
 - **Package speed:** 0 if `density < 2`; otherwise `1 + 8 × clamp((density - 2) / 8, 0, 1)` blocks/s. Between 2 and 10 AIR/pipe this reduces to `speed = density - 1` blocks/s. One block of travel takes `20 / speed` ticks.
@@ -59,8 +59,8 @@ With `p = pipeCount`:
 
 `PneumaticNetwork.findRoute(level, sourceDevice, destinationTest)` performs an axis-aware breadth-first search:
 
-1. Seed the queue with every pipe cell adjacent to the source device (machines clamp onto any side of a tube; the route excludes device blocks).
-2. For each pipe cell, inspect all adjacent non-pipe blocks (excluding the source device, since machines clamp onto any side of a tube cell) and test them with `destinationTest`.
+1. Seed the queue with every pipe cell adjacent to the source device (terminals attach to any side of a tube; the route excludes device blocks).
+2. For each pipe cell, inspect all adjacent non-pipe blocks (excluding the source device, since terminals attach to any side of a tube cell) and test them with `destinationTest`.
 3. Expand through straight pipe segments only when both segments share the travel axis; unloaded positions are skipped.
 4. Reconstruct the pipe path from source-adjacent pipe to destination-adjacent pipe; `route.blocks()` is the number of pipe cells.
 
@@ -68,7 +68,19 @@ Because it is BFS, the first match is the nearest endpoint by pipe hops. The sea
 
 Endpoint selection:
 
-- **Pneumatic Terminal** sends only to the nearest other `PneumaticTerminal` whose address filter matches the package (`PackageItem.matchAddress`). A default `"*"` filter matches every package.
+- **Pneumatic Terminal** sends only to the nearest other `PneumaticTerminal` whose address filter matches the package (`PackageItem.matchAddress`) and that the one-way flow allows. A default `"*"` filter matches every package.
+
+### One-way flow
+
+`PneumaticCompressorBlockEntity.flowAt(level, terminalPos)` looks at the six neighbours of a terminal for compressors whose `facing` points at it and that are coupled onto it. A compressor turning at positive RPM (Create's signed speed) makes the terminal **push**; one at negative RPM makes it **suck**; a stopped compressor sets nothing. A terminal with neither is **passive**; one with both is two-way. The flow does not depend on the compressor's air intake, so a sealed compressor still sets direction without adding AIR.
+
+`Flow.allows(source, destination)` permits a package from S to D only when:
+
+1. S can send: it pushes, or it does not suck;
+2. D can receive: it sucks, or it does not push; and
+3. S pushes or D sucks.
+
+A pusher therefore sends to passive and sucking terminals but never receives; a sucker gathers from passive and pushing terminals but never sends; two passive terminals never exchange. A terminal that cannot send skips dispatch entirely, and the route search only accepts destinations the flow allows, so the nearest *allowed* matching terminal wins. Flow is checked at launch: a journey already in flight finishes even if a compressor reverses.
 
 Terminals with no matching other terminal do not launch anything. Terminals move Create packages only; they never create packages themselves.
 
@@ -97,7 +109,7 @@ Receiver details:
 
 **Terminal pull flow:** every `TRANSFER_INTERVAL_TICKS`, a terminal scans adjacent inventories on sides other than its pipe-facing face (skipping pipes and terminals). From adjacent Packagers it pulls any package; from other inventories it pulls only packages that do **not** match its own address filter. It checks buffer space by simulation, extracts one package, re-validates, and inserts it into the single-door package-only buffer; any unexpected remainder is refunded to the source inventory or dropped.
 
-**Terminal dispatch flow:** every `DISPATCH_INTERVAL_TICKS`, a terminal takes the non-empty door slot, finds the nearest other terminal whose address filter matches the package, and launches one package (`copyWithCount(1)`), removing one from the slot only if the launch succeeds. Right-click with an empty hand opens `PneumaticTerminalScreen` (a brass frogport-style screen): editable address field in the header, one package-only door slot, player inventory, and a confirm button; the screen sends `PneumaticTerminalConfigurationPacket` on close to update the address filter, and the door is held open while the menu is open via `AnimatedContainerBehaviour`. Right-click with a Create Package Filter still sets the address filter from the filter's address component (blank becomes `"*"`); right-click with a package still inserts it into the buffer; shift-right-click extracts the door slot's stack to the player. Goggles show the address filter, buffered package count, and in-transit count.
+**Terminal dispatch flow:** every `DISPATCH_INTERVAL_TICKS`, a terminal takes the non-empty door slot, finds the nearest other terminal whose address filter matches the package and that the one-way flow allows, and launches one package (`copyWithCount(1)`), removing one from the slot only if the launch succeeds. Right-click with an empty hand opens `PneumaticTerminalScreen` (a brass frogport-style screen): editable address field in the header, one package-only door slot, player inventory, and a confirm button; the screen sends `PneumaticTerminalConfigurationPacket` on close to update the address filter, and the door is held open while the menu is open via `AnimatedContainerBehaviour`. Right-click with a Create Package Filter still sets the address filter from the filter's address component (blank becomes `"*"`); right-click with a package still inserts it into the buffer; shift-right-click extracts the door slot's stack to the player. Goggles show the address filter, buffered package count, and in-transit count.
 
 Terminals save their journey lists in block entity NBT. Breaking a terminal discards its journey visuals and drops the in-flight packages and buffered packages at the block.
 
@@ -127,17 +139,17 @@ Whole-number friendliness is intentional: with density from 2 to 10 AIR/pipe map
 | 10 pipes | 100 AIR | 40 AIR/s (2.5 s) | 15 AIR | 20 AIR | Reference build; 60 AIR is 6 AIR/pipe = 5 blocks/s. |
 | 25 pipes | 250 AIR | 100 AIR/s (2.5 s) | 30 AIR | 50 AIR | Longer main line; refill cost per trip still scales linearly. |
 
-Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fills in 1.25 s and can sustain ~5.3 package trips/s of air budget, subject to endpoint dispatch caps. Place each compressor so it clamps a pipe running across its `facing` side (pipe `AXIS` parallel to its shaft), drive its through-shaft from either side face, and leave any adjacent air block; it draws stress according to `COMPRESSOR_STRESS_IMPACT`. Compressors along one run can share a single shaft. A pipe that meets the compressor end-on is not clamped and receives no AIR.
+Two 128 RPM compressors on a 10-pipe run give 80 AIR/s (5 AIR/pipe/s), so it fills in 1.25 s and can sustain ~5.3 package trips/s of air budget, subject to endpoint dispatch caps. Couple each compressor onto a terminal of the run (top, bottom, or a side other than its door and pipe), drive its through-shaft from either side face, and leave any adjacent air block; it draws stress according to `COMPRESSOR_STRESS_IMPACT`. The shaft is always horizontal: sideways it runs perpendicular to the cylinder, and for a vertical cylinder `shaft_x` picks X or Z (wrench the top or bottom to swap). Compressors on neighbouring terminals can share a single shaft. Compressors point their cylinders at terminals only; one pointed at a pipe adds nothing.
 
 ## Limitations and known caveats
 
 - **Packages come from Create:** the pneumatic system moves only Create packages (`PackageItem`); terminals never create packages themselves. Produce packages with Create's Packager (`create:packager`). Each package holds up to 9 item slots.
 - **Default `"*"` terminal pull rule:** a terminal with the default `"*"` filter matches every package, so its pull rule (only pull packages that do *not* match its own filter from normal inventories) means it will not pull addressed packages from ordinary chests/bins; it pulls only from adjacent Packagers. Give the terminal a specific address filter to pull non-matching packages from normal inventories, or source packages from Packagers.
 - **Anchor-based pressure resets:** pressure is keyed by the lowest pipe position. Adding or removing a pipe can change the anchor (for example, extending a run in the negative-coordinate direction), causing the run to be read at a new anchor with 0 AIR. Old anchor entries are not pruned from the save.
-- **One shared pool per run:** all branches and devices share the same AIR scalar; there is no per-branch pressure, flow direction, leakage, or pressure drop along the run.
-- **Endpoints required:** terminals only send to another terminal whose address filter matches the package. No matching endpoint means no dispatch. Delivery drops packages at the destination if no inventory accepts them.
+- **One shared pool per run:** all branches and devices share the same AIR scalar; there is no per-branch pressure, leakage, or pressure drop along the run. Flow direction is per terminal (push/suck), not a property of the pipe.
+- **Endpoints required:** terminals only send to another terminal whose address filter matches the package and that the flow allows. No compressor on either end means no dispatch, even with a pressurized run. Delivery drops packages at the destination if no inventory accepts them.
 - **Routing limits:** complete run scans are capped at `MAX_NETWORK_PIPES` (4096); larger runs are rejected rather than half-scanned, so anchors and capacities stay consistent. BFS route searches are capped at `MAX_ROUTE_LENGTH` (256) explored cells and only traverse straight pipe segments along their axis; routes pick the nearest matching endpoint by hop count only, with ties following block iteration order. Routes are fixed at launch—topology changes after launch do not reroute a journey.
 - **Package visual is a non-saved `PneumaticPackageEntity`:** it renders a half-scale Create package box centered in the tube, has no collision/pickup, and is never saved. The journey is authoritative; the visual can be discarded/respawned at any time without item duplication. Journeys pause while their current or destination chunk is unloaded. Breaking a sending terminal discards its journey visuals and always drops the authoritative payload once.
-- **Gauge reading derives from constants:** the needle settles at `density / MAX_AIR_PER_PIPE` (clamped to 0..1). The goggle status is empty for non-finite/zero density, below minimum under `MIN_AIR_PER_PIPE`, then splits the span from minimum to `MAX_AIR_PER_PIPE` into low/good/maximum—with defaults: low from 2 to <6, good from 6 to <8, maximum at least 8 AIR/pipe. It updates every 5 ticks and is a visual indicator, not a redstone source.
-- **Headless vs rendered testing:** `bash scripts/run-gametests.sh` runs the NeoForge GameTest server and validates logic, pressure values, routes, and transfers. It does not cover client rendering (gauge needle, pipe rims, package visuals) or visual particle/sound behavior; use `./gradlew runClient` for manual visual checks.
-- **Fluid-pipe inheritance / straight-only tubes:** the pipe extends Create's `GlassFluidPipeBlock`, so it also transports Create fluids and connects to copper fluid pipes at its ends. Encasing into brass encased pipes is not implemented. There is only one pipe type; wrenching rotates it a quarter turn, and it cannot turn corners — plan runs as straight lines with machines clamped onto tube cells or endpoints.
+- **Gauge reading derives from constants and flow:** the gauge collects the terminals attached to its run's glass pipes, with where each attaches along the gauge's axis and its flow. Travel is forward when some terminal below the gauge may send to one above it (`Flow.allows`), back for the reverse, both when each holds, and none otherwise. The radio-dial pointer settles at `sign × carrierSpeed(density) / MAX_CARRIER_SPEED` (clamped to -1..1), so it stays centred with no travel, two-way travel, or below minimum pressure. The goggle status is empty for non-finite/zero density, below minimum under `MIN_AIR_PER_PIPE`, then splits the span from minimum to `MAX_AIR_PER_PIPE` into low/good/maximum—with defaults: low from 2 to <6, good from 6 to <8, maximum at least 8 AIR/pipe. It updates every 5 ticks and is a visual indicator, not a redstone source.
+- **Headless vs rendered testing:** `bash scripts/run-gametests.sh` runs the NeoForge GameTest server and validates logic, pressure values, routes, and transfers. It does not cover client rendering (gauge pointer, pipe rims, package visuals) or visual particle/sound behavior; use `./gradlew runClient` for manual visual checks.
+- **Fluid-pipe inheritance / straight-only tubes:** the pipe extends Create's `GlassFluidPipeBlock`, so it also transports Create fluids and connects to copper fluid pipes at its ends. Encasing into brass encased pipes is not implemented. There is only one pipe type; wrenching rotates it a quarter turn, and it cannot turn corners — plan runs as straight lines with terminals attached to tube cells or endpoints.

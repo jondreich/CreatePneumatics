@@ -43,7 +43,7 @@ import java.util.Map;
  * with an address filter to configure, with a package to insert, or empty-handed/shift to extract.
  * {@code facing} points from the terminal towards its pipe (any face but the door); {@code front}
  * is the horizontal side the door is on; {@code port_<dir>} is set where an adjacent Packager's
- * hatch points at the terminal.
+ * hatch points at the terminal. Compressors couple onto any other face; the door avoids them.
  */
 public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTerminalBlockEntity>, IWrenchable {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -74,6 +74,26 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
         return preferred == pipe ? preferred.getClockWise() : preferred;
     }
 
+    /**
+     * The door side for a terminal at {@code pos}: {@code preferred} if it is free, otherwise the next side
+     * clockwise that is neither the pipe side nor coupled to a compressor. Falls back to avoiding just the pipe.
+     */
+    public static Direction doorSide(BlockGetter level, BlockPos pos, Direction pipe, Direction preferred) {
+        Direction side = preferred;
+        for (int i = 0; i < 4; i++) {
+            if (side != pipe && !hasCompressorOn(level, pos, side)) return side;
+            side = side.getClockWise();
+        }
+        return doorSide(pipe, preferred);
+    }
+
+    /** Whether a compressor on {@code side} of the terminal points its cylinder at it. */
+    public static boolean hasCompressorOn(BlockGetter level, BlockPos pos, Direction side) {
+        BlockState neighbor = level.getBlockState(pos.relative(side));
+        return neighbor.getBlock() instanceof PneumaticCompressorBlock
+                && neighbor.getValue(PneumaticCompressorBlock.FACING) == side.getOpposite();
+    }
+
     /** Whether {@code neighbor}, found on {@code side} of the terminal, is a Packager whose hatch points at it. */
     public static boolean isPackagerHatchFacing(BlockState neighbor, Direction side) {
         return neighbor.getBlock() instanceof PackagerBlock
@@ -98,8 +118,11 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        Direction front = state.getValue(FRONT).getClockWise();
-        if (front == state.getValue(FACING)) front = front.getClockWise();
+        Direction front = state.getValue(FRONT);
+        for (int i = 0; i < 4; i++) {
+            front = front.getClockWise();
+            if (front != state.getValue(FACING) && !hasCompressorOn(level, pos, front)) break;
+        }
         if (!level.isClientSide) {
             level.setBlock(pos, state.setValue(FRONT, front), Block.UPDATE_ALL);
             IWrenchable.playRotateSound(level, pos);
@@ -136,7 +159,7 @@ public class PneumaticTerminalBlock extends Block implements IBE<PneumaticTermin
         }
         // With no pipe yet, expect it behind the cabinet.
         if (pipe == null) pipe = towardsPlayer.getOpposite();
-        BlockState state = defaultBlockState().setValue(FACING, pipe).setValue(FRONT, doorSide(pipe, towardsPlayer));
+        BlockState state = defaultBlockState().setValue(FACING, pipe).setValue(FRONT, doorSide(level, pos, pipe, towardsPlayer));
         return withPorts(state, level, pos);
     }
 

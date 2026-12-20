@@ -1,10 +1,11 @@
 package com.jondreich.createpneumatics.client;
 
+import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticGaugeBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticGaugeBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.simibubi.create.AllPartialModels;
+import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.createmod.catnip.data.Iterate;
 import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
@@ -13,19 +14,34 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Draws Create's stressometer face and needle on each exposed side face of the gauge, as Create's
- * {@code GaugeRenderer} does. Create's parts sit on the block's outer face; the gauge body is 2px narrower,
- * so they are pushed in 1px and stand 1px proud of it, like the stressometer's plate on its body.
+ * Draws a thin radio-dial readout on each exposed side face of the gauge: an amber scale in a brass bezel
+ * running along the pipe, with a red pointer. The pointer rests on the centre mark and slides towards the
+ * end of the pipe packages travel to, further for faster carriers. On a vertical gauge the strip is turned
+ * a quarter, so it runs up the pipe and the pointer slides up or down.
+ *
+ * <p>The parts are authored on the east face, against the gauge body, as if the pipe ran along z.
  */
 public class PneumaticGaugeRenderer implements BlockEntityRenderer<PneumaticGaugeBlockEntity> {
-    private static final float INSET = 1 / 16f;
-    private static final float DIAL_PIVOT = 5.75f / 16;
+    /** How far the pointer slides from the centre mark at full speed. */
+    private static final float MAX_SLIDE = 4 / 16f;
+
+    public static final PartialModel DIAL = partial("dial");
+    public static final PartialModel POINTER = partial("pointer");
 
     public PneumaticGaugeRenderer(BlockEntityRendererProvider.Context context) {}
+
+    /** Registers the partial models; call from the client constructor, before models bake. */
+    public static void initPartials() {}
+
+    private static PartialModel partial(String name) {
+        return PartialModel.of(ResourceLocation.fromNamespaceAndPath(CreatePneumatics.MODID,
+                "block/pneumatic_gauge/" + name));
+    }
 
     @Override
     public void render(PneumaticGaugeBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer,
@@ -33,29 +49,41 @@ public class PneumaticGaugeRenderer implements BlockEntityRenderer<PneumaticGaug
         BlockState state = be.getBlockState();
         if (!(state.getBlock() instanceof PneumaticGaugeBlock)) return;
 
-        SuperByteBuffer head = CachedBuffers.partial(AllPartialModels.GAUGE_HEAD_STRESS, state);
-        SuperByteBuffer dial = CachedBuffers.partial(AllPartialModels.GAUGE_DIAL, state);
-        float progress = Mth.lerp(partialTicks, be.prevDialState, be.dialState);
+        Direction.Axis axis = state.getValue(PneumaticGaugeBlock.AXIS);
+        SuperByteBuffer dial = CachedBuffers.partial(DIAL, state);
+        SuperByteBuffer pointer = CachedBuffers.partial(POINTER, state);
+        float reading = Mth.lerp(partialTicks, be.prevDialState, be.dialState);
         VertexConsumer vb = buffer.getBuffer(RenderType.solid());
 
-        for (Direction face : Iterate.horizontalDirections) {
-            if (!PneumaticGaugeBlock.showsDialOn(be.getLevel(), be.getBlockPos(), state, face))
+        for (Direction side : Iterate.horizontalDirections) {
+            if (!PneumaticGaugeBlock.showsDialOn(be.getLevel(), be.getBlockPos(), state, side))
                 continue;
-            towards(dial, face)
-                    .translate(0, DIAL_PIVOT, DIAL_PIVOT)
-                    .rotate((float) (Math.PI / 2 * -progress), Direction.EAST)
-                    .translate(0, -DIAL_PIVOT, -DIAL_PIVOT)
+            float turn = axis.isVertical() ? -Mth.HALF_PI : 0;
+            towards(pointer, side, turn)
+                    .translate(0, 0, reading * MAX_SLIDE * forwardSign(side, axis))
                     .light(light)
                     .renderInto(ms, vb);
-            towards(head, face)
+            towards(dial, side, turn)
                     .light(light)
                     .renderInto(ms, vb);
         }
     }
 
-    /** Turns a part authored on the east face towards {@code face}, then sinks it towards the body. */
-    private static SuperByteBuffer towards(SuperByteBuffer buffer, Direction face) {
-        return buffer.rotateCentered((float) ((-face.toYRot() - 90) / 180 * Math.PI), Direction.UP)
-                .translate(-INSET, 0, 0);
+    /**
+     * Which way along the authored face's z the pointer slides to move towards the positive end of
+     * {@code axis}. The face's turn about the vertical carries that z round to the world; on a vertical gauge
+     * the quarter turn carries it up.
+     */
+    private static float forwardSign(Direction side, Direction.Axis axis) {
+        if (axis.isVertical()) return 1;
+        double yaw = Math.toRadians(-side.toYRot() - 90);
+        double along = axis == Direction.Axis.X ? Math.sin(yaw) : Math.cos(yaw);
+        return along > 0 ? 1 : -1;
+    }
+
+    /** Turns a part authored on the east face towards {@code side}, then about the face's centre by {@code turn}. */
+    private static SuperByteBuffer towards(SuperByteBuffer buffer, Direction side, float turn) {
+        return buffer.rotateCentered((float) ((-side.toYRot() - 90) / 180 * Math.PI), Direction.UP)
+                .rotateCentered(turn, Direction.EAST);
     }
 }

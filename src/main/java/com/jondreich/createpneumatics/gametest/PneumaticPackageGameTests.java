@@ -78,6 +78,7 @@ public class PneumaticPackageGameTests {
             helper.fail("Expected a 3-pipe run, got " + (network == null ? "null" : network.pipeCount()), pipe1);
         PneumaticNetworkData data = PneumaticNetworkData.get(level);
         data.setAir(network, PneumaticMath.capacity(network.pipeCount()));
+        CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PackagerBlockEntity sourcePackagerBe = helper.getBlockEntity(sourcePackager);
         // Give the packager a couple of ticks to initialize its inventory capability, then mimic
@@ -142,6 +143,7 @@ public class PneumaticPackageGameTests {
         if (network == null || network.pipeCount() != 5)
             helper.fail("Expected a 5-pipe run, got " + (network == null ? "null" : network.pipeCount()), pipe1);
         PneumaticNetworkData.get(level).setAir(network, PneumaticMath.capacity(network.pipeCount()));
+        CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PneumaticTerminalBlockEntity beA = helper.getBlockEntity(terminalA);
         PneumaticTerminalBlockEntity beB = helper.getBlockEntity(terminalB);

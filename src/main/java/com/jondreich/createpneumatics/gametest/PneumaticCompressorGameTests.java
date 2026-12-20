@@ -2,20 +2,18 @@ package com.jondreich.createpneumatics.gametest;
 
 import com.jondreich.createpneumatics.CreatePneumatics;
 import com.jondreich.createpneumatics.block.PneumaticCompressorBlock;
+import com.jondreich.createpneumatics.block.PneumaticTerminalBlock;
 import com.jondreich.createpneumatics.block.entity.PneumaticCompressorBlockEntity;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetwork;
 import com.jondreich.createpneumatics.pneumatic.PneumaticNetworkData;
 import com.jondreich.createpneumatics.registry.ModBlocks;
-import com.simibubi.create.AllBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -23,22 +21,22 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class PneumaticCompressorGameTests {
 
-    /** A motor-driven compressor clamped across a brass pipe run fills it with AIR. */
+    /** A motor-driven compressor standing on a terminal fills the terminal's pipe run with AIR. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
-    public static void compressorFillsPipeRun(GameTestHelper helper) {
-        BlockPos compressor = new BlockPos(1, 1, 1);
-        BlockPos pipe = new BlockPos(1, 1, 0);
-        sideOnRig(helper, compressor);
-        placePipes(helper, Direction.Axis.X, new BlockPos(0, 1, 0), pipe, new BlockPos(2, 1, 0));
+    public static void compressorFillsTerminalRun(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(1, 1, 1);
+        BlockPos pipe = new BlockPos(2, 1, 1);
+        terminalWithRun(helper, terminal);
+        BlockPos compressor = CompressorRigs.onTop(helper, terminal, 64, false);
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
 
         helper.succeedWhen(() -> {
-            if (!helper.getBlockState(compressor).getValue(PneumaticCompressorBlock.CLAMPED))
-                helper.fail("Compressor did not clamp onto the pipe across its front", compressor);
+            PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
+            if (!be.isConnected()) helper.fail("Compressor did not couple onto the terminal below it", compressor);
             PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
-            if (network == null) helper.fail("Compressor run was not found", pipe);
+            if (network == null) helper.fail("Terminal run was not found", pipe);
             double air = PneumaticNetworkData.get(level).getAir(network);
             if (air <= 0.0) helper.fail("Compressor has not added any AIR yet");
             if (air > 30.0 + 1e-6) helper.fail("AIR exceeded the 3-pipe run's capacity: " + air);
@@ -48,42 +46,10 @@ public class PneumaticCompressorGameTests {
     /** Without an adjacent air block the compressor stays idle even while spinning. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
     public static void compressorRequiresAdjacentAir(GameTestHelper helper) {
-        BlockPos compressor = new BlockPos(1, 1, 1);
-        BlockPos pipe = new BlockPos(1, 1, 0);
-        sideOnRig(helper, compressor);
-        placePipes(helper, Direction.Axis.X, new BlockPos(0, 1, 0), pipe, new BlockPos(2, 1, 0));
-
-        // Seal every face of the compressor that is not already its shaft or pipe.
-        BlockPos absCompressor = helper.absolutePos(compressor);
-        for (Direction d : Direction.values()) {
-            BlockPos neighbor = absCompressor.relative(d);
-            if (levelBlockIsPipeline(helper, neighbor)) continue;
-            helper.getLevel().setBlockAndUpdate(neighbor, Blocks.STONE.defaultBlockState());
-        }
-
-        ServerLevel level = helper.getLevel();
-        BlockPos absPipe = helper.absolutePos(pipe);
-
-        helper.runAfterDelay(60, () -> {
-            PneumaticNetwork.Network network = PneumaticNetwork.scan(level, absPipe);
-            if (network == null) helper.fail("Compressor run was not found", pipe);
-            double air = PneumaticNetworkData.get(level).getAir(network);
-            if (air > 1.0e-6) helper.fail("Blocked compressor should not add AIR, got " + air);
-            helper.succeed();
-        });
-    }
-
-    /** The clamp only fits a pipe running across the front: a pipe whose end meets the compressor gets nothing. */
-    @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
-    public static void compressorIgnoresEndOnPipe(GameTestHelper helper) {
-        BlockPos compressor = new BlockPos(1, 1, 1);
+        BlockPos terminal = new BlockPos(1, 1, 1);
         BlockPos pipe = new BlockPos(2, 1, 1);
-        // Facing east, the crankshaft runs north-south; drive it from the north.
-        helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.EAST));
-        helper.setBlock(new BlockPos(1, 1, 0), AllBlocks.CREATIVE_MOTOR.get().defaultBlockState()
-                .setValue(BlockStateProperties.FACING, Direction.SOUTH));
-        placePipes(helper, Direction.Axis.X, pipe, new BlockPos(3, 1, 1));
+        terminalWithRun(helper, terminal);
+        BlockPos compressor = CompressorRigs.onTop(helper, terminal, 64, true);
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(pipe);
@@ -91,55 +57,119 @@ public class PneumaticCompressorGameTests {
         helper.runAfterDelay(60, () -> {
             PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
             if (be.getSpeed() == 0) helper.fail("Compressor is not spinning, so the test proves nothing", compressor);
-            if (helper.getBlockState(compressor).getValue(PneumaticCompressorBlock.CLAMPED))
-                helper.fail("Compressor claims to clamp an end-on pipe", compressor);
             double air = PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe));
-            if (air > 1.0e-6) helper.fail("End-on pipe should get no AIR, got " + air);
+            if (air > 1.0e-6) helper.fail("Blocked compressor should not add AIR, got " + air);
             helper.succeed();
         });
     }
 
-    /** The crankshaft passes through both sides, so one motor drives a row of compressors on one run. */
+    /** Compressors no longer feed pipes: one pointed straight at a pipe couples onto nothing and adds no AIR. */
+    @GameTest(template = "empty_7x3x3", timeoutTicks = 120)
+    public static void compressorIgnoresPipes(GameTestHelper helper) {
+        BlockPos compressor = new BlockPos(2, 1, 1);
+        BlockPos pipe = new BlockPos(2, 1, 0);
+        for (int x = 1; x <= 3; x++) helper.setBlock(new BlockPos(x, 1, 0), xPipe());
+        CompressorRigs.place(helper, compressor, Direction.NORTH, true);
+        CompressorRigs.drive(helper, compressor.east(), Direction.WEST, 64);
+
+        ServerLevel level = helper.getLevel();
+        BlockPos absPipe = helper.absolutePos(pipe);
+
+        helper.runAfterDelay(60, () -> {
+            PneumaticCompressorBlockEntity be = helper.getBlockEntity(compressor);
+            if (be.getSpeed() == 0) helper.fail("Compressor is not spinning, so the test proves nothing", compressor);
+            if (be.isConnected() || helper.getBlockState(compressor).getValue(PneumaticCompressorBlock.CONNECTED))
+                helper.fail("Compressor claims to couple onto a pipe", compressor);
+            double air = PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe));
+            if (air > 1.0e-6) helper.fail("A pipe in front of a compressor should get no AIR, got " + air);
+            helper.succeed();
+        });
+    }
+
+    /** Compressors couple onto a terminal's top, bottom and free sides, but not its door or pipe side. */
+    @GameTest(template = "empty_7x3x3")
+    public static void compressorCouplesOntoTerminalFaces(GameTestHelper helper) {
+        BlockPos terminal = new BlockPos(3, 1, 1);
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+
+        for (Direction side : Direction.values()) {
+            BlockPos pos = terminal.relative(side);
+            CompressorRigs.place(helper, pos, side.getOpposite(), true);
+        }
+
+        for (Direction side : Direction.values()) {
+            BlockPos pos = terminal.relative(side);
+            boolean expected = side != Direction.SOUTH && side != Direction.EAST;
+            boolean connected = helper.getBlockState(pos).getValue(PneumaticCompressorBlock.CONNECTED);
+            if (connected != expected)
+                helper.fail("Compressor on the terminal's " + side + " side should "
+                        + (expected ? "" : "not ") + "couple onto it", pos);
+        }
+        helper.succeed();
+    }
+
+    /** Wrenching a vertical compressor on its top or bottom swaps its shaft between X and Z. */
+    @GameTest(template = "empty")
+    public static void wrenchSwapsVerticalShaft(GameTestHelper helper) {
+        PneumaticCompressorBlock block = ModBlocks.PNEUMATIC_COMPRESSOR.get();
+        BlockState down = block.defaultBlockState()
+                .setValue(PneumaticCompressorBlock.FACING, Direction.DOWN)
+                .setValue(PneumaticCompressorBlock.SHAFT_X, true);
+        if (block.getRotationAxis(down) != Direction.Axis.X) helper.fail("Vertical shaft_x compressor should turn along X");
+
+        BlockState swapped = block.getRotatedBlockState(down, Direction.UP);
+        if (swapped.getValue(PneumaticCompressorBlock.FACING) != Direction.DOWN
+                || block.getRotationAxis(swapped) != Direction.Axis.Z)
+            helper.fail("Wrenching the top of a vertical compressor should swap its shaft to Z, got " + swapped);
+
+        BlockState turned = block.getRotatedBlockState(down, Direction.EAST);
+        Direction facing = turned.getValue(PneumaticCompressorBlock.FACING);
+        if (!facing.getAxis().isHorizontal())
+            helper.fail("Wrenching the side of a vertical compressor should lay it horizontal, got " + facing);
+        if (block.getRotationAxis(turned).isVertical())
+            helper.fail("A compressor's shaft must stay horizontal, got " + block.getRotationAxis(turned));
+        helper.succeed();
+    }
+
+    /** The crankshaft passes through both sides, so one motor drives a row of compressors on neighbouring terminals. */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 200)
     public static void chainedCompressorsShareOneShaft(GameTestHelper helper) {
-        BlockPos first = new BlockPos(1, 1, 1);
-        BlockPos second = new BlockPos(2, 1, 1);
-        sideOnRig(helper, first);
-        helper.setBlock(second, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.NORTH));
-        placePipes(helper, Direction.Axis.X, new BlockPos(0, 1, 0), new BlockPos(1, 1, 0),
-                new BlockPos(2, 1, 0), new BlockPos(3, 1, 0));
+        BlockPos[] terminals = {new BlockPos(1, 1, 1), new BlockPos(2, 1, 1)};
+        for (BlockPos terminal : terminals) {
+            helper.setBlock(terminal.north(), xPipe());
+            helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                    .setValue(PneumaticTerminalBlock.FACING, Direction.NORTH)
+                    .setValue(PneumaticTerminalBlock.FRONT, Direction.SOUTH));
+            CompressorRigs.place(helper, terminal.above(), Direction.DOWN, true);
+        }
+        CompressorRigs.drive(helper, new BlockPos(0, 2, 1), Direction.EAST, 64);
 
         ServerLevel level = helper.getLevel();
         BlockPos absPipe = helper.absolutePos(new BlockPos(1, 1, 0));
 
         helper.succeedWhen(() -> {
-            for (BlockPos pos : new BlockPos[] {first, second}) {
-                PneumaticCompressorBlockEntity be = helper.getBlockEntity(pos);
-                if (be.getSpeed() == 0) helper.fail("Compressor is not driven through the shared shaft", pos);
-                if (!be.isClamped()) helper.fail("Compressor is not clamped onto the run", pos);
+            for (BlockPos terminal : terminals) {
+                PneumaticCompressorBlockEntity be = helper.getBlockEntity(terminal.above());
+                if (be.getSpeed() == 0) helper.fail("Compressor is not driven through the shared shaft", terminal.above());
+                if (!be.isConnected()) helper.fail("Compressor is not coupled onto its terminal", terminal.above());
             }
             if (PneumaticNetworkData.get(level).getAir(PneumaticNetwork.scan(level, absPipe)) <= 0.0)
                 helper.fail("The chained compressors have not added any AIR yet");
         });
     }
 
-    /** Compressor facing north (pipe along X to its north), driven along X by a creative motor on its west side. */
-    private static void sideOnRig(GameTestHelper helper, BlockPos compressor) {
-        helper.setBlock(compressor.west(), AllBlocks.CREATIVE_MOTOR.get().defaultBlockState()
-                .setValue(BlockStateProperties.FACING, Direction.EAST));
-        helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.NORTH));
+    /** A terminal at {@code terminal} with its pipe east and a 3-pipe run along X beyond it. */
+    static void terminalWithRun(GameTestHelper helper, BlockPos terminal) {
+        helper.setBlock(terminal, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
+                .setValue(PneumaticTerminalBlock.FACING, Direction.EAST)
+                .setValue(PneumaticTerminalBlock.FRONT, Direction.NORTH));
+        for (int i = 1; i <= 3; i++) helper.setBlock(terminal.east(i), xPipe());
     }
 
-    private static void placePipes(GameTestHelper helper, Direction.Axis axis, BlockPos... positions) {
-        for (BlockPos pos : positions)
-            helper.setBlock(pos, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState()
-                    .setValue(RotatedPillarBlock.AXIS, axis));
-    }
-
-    private static boolean levelBlockIsPipeline(GameTestHelper helper, BlockPos absPos) {
-        BlockState state = helper.getLevel().getBlockState(absPos);
-        return PneumaticNetwork.isPipe(state) || state.is(AllBlocks.CREATIVE_MOTOR.get());
+    static BlockState xPipe() {
+        return ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState()
+                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
     }
 }

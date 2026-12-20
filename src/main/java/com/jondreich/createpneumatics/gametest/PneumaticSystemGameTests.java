@@ -40,9 +40,7 @@ public class PneumaticSystemGameTests {
      */
     @GameTest(template = "empty_7x3x3", timeoutTicks = 400)
     public static void terminalsExchangeItemsUsingCompressorPressure(GameTestHelper helper) {
-        // Compressor clamped across the first pipe from the south, its shaft driven along X from the west.
-        BlockPos motor = new BlockPos(2, 1, 2);
-        BlockPos compressor = new BlockPos(3, 1, 2);
+        // A pushing compressor stands on terminal A, its shaft driven along X from the east.
         BlockPos pipe1 = new BlockPos(3, 1, 1);
         BlockPos pipe2 = new BlockPos(4, 1, 1);
         BlockPos pipe3 = new BlockPos(5, 1, 1);
@@ -50,10 +48,6 @@ public class PneumaticSystemGameTests {
         BlockPos terminalB = new BlockPos(6, 1, 1);
         BlockPos destChest = new BlockPos(6, 1, 2);
 
-        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.get().defaultBlockState()
-                .setValue(BlockStateProperties.FACING, Direction.EAST));
-        helper.setBlock(compressor, ModBlocks.PNEUMATIC_COMPRESSOR.get().defaultBlockState()
-                .setValue(PneumaticCompressorBlock.HORIZONTAL_FACING, Direction.NORTH));
         helper.setBlock(pipe1, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(pipe2, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
         helper.setBlock(pipe3, ModBlocks.PRESSURIZED_FLUID_PIPE.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X));
@@ -62,6 +56,7 @@ public class PneumaticSystemGameTests {
         helper.setBlock(terminalB, ModBlocks.PNEUMATIC_TERMINAL.get().defaultBlockState()
                 .setValue(PneumaticTerminalBlock.FACING, Direction.WEST));
         helper.setBlock(destChest, Blocks.CHEST);
+        CompressorRigs.onTop(helper, terminalA, 64, false);
 
         PneumaticTerminalBlockEntity beA = helper.getBlockEntity(terminalA);
         PneumaticTerminalBlockEntity beB = helper.getBlockEntity(terminalB);
