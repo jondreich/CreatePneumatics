@@ -343,10 +343,14 @@ class ModelRenderer:
         return icon
 
     def _render_elements(self, model, elements, size):
-        # 3D projection basis (units: model pixels 0..16)
-        EX = (27.0, 13.0)   # +x
-        EZ = (-27.0, 13.0)  # +z
-        EY = (0.0, -26.0)   # +y
+        # True isometric projection basis (units: model pixels 0..16). All three axes are
+        # equally foreshortened: 30 degrees up for x/z and straight up for y, so cubes keep
+        # the standard isometric height:width ratio instead of looking squashed.
+        iso = 30.0
+        cos30 = math.cos(math.radians(30.0))
+        EX = (iso * cos30, iso * 0.5)    # +x
+        EZ = (-iso * cos30, iso * 0.5)   # +z
+        EY = (0.0, -iso)                 # +y
 
         def rot_point(p, axis, angle, origin):
             if not angle:
@@ -390,14 +394,15 @@ class ModelRenderer:
             raxis = rot.get("axis", "y")
             rangle = rot.get("angle", 0)
             rorigin = rot.get("origin", [8, 8, 8])
-            # face: corners with UV orientation: (pos, (u,v) per corner)
+            # face corners in vanilla FaceInfo vertex order so UV rotation (which shifts the UV
+            # index per vertex) matches Minecraft's FaceBakery.
             face_defs = {
-                "north": ((x2, y2, z1), (x1, y2, z1), (x1, y1, z1), (x2, y1, z1), (0, 0, -1)),
-                "south": ((x1, y2, z2), (x2, y2, z2), (x2, y1, z2), (x1, y1, z2), (0, 0, 1)),
-                "west":  ((x1, y2, z1), (x1, y2, z2), (x1, y1, z2), (x1, y1, z1), (-1, 0, 0)),
-                "east":  ((x2, y2, z2), (x2, y2, z1), (x2, y1, z1), (x2, y1, z2), (1, 0, 0)),
-                "up":    ((x1, y2, z1), (x2, y2, z1), (x2, y2, z2), (x1, y2, z2), (0, 1, 0)),
-                "down":  ((x1, y1, z2), (x2, y1, z2), (x2, y1, z1), (x1, y1, z1), (0, -1, 0)),
+                "north": ((x2, y2, z1), (x2, y1, z1), (x1, y1, z1), (x1, y2, z1), (0, 0, -1)),
+                "south": ((x1, y2, z2), (x1, y1, z2), (x2, y1, z2), (x2, y2, z2), (0, 0, 1)),
+                "west":  ((x1, y2, z1), (x1, y1, z1), (x1, y1, z2), (x1, y2, z2), (-1, 0, 0)),
+                "east":  ((x2, y2, z2), (x2, y1, z2), (x2, y1, z1), (x2, y2, z1), (1, 0, 0)),
+                "up":    ((x1, y2, z1), (x1, y2, z2), (x2, y2, z2), (x2, y2, z1), (0, 1, 0)),
+                "down":  ((x1, y1, z2), (x1, y1, z1), (x2, y1, z1), (x2, y1, z2), (0, -1, 0)),
             }
             el_faces = el.get("faces", {})
             for fname, (p0, p1, p2, p3, nrm) in face_defs.items():
@@ -456,8 +461,15 @@ class ModelRenderer:
             tw, th = tex.size
             tpx = tex.load()
             u1, v1, u2, v2 = f["uv"]
-            # if uv rectangle inverted, normalize
-            face_uv = [(u1, v1), (u2, v1), (u2, v2), (u1, v2)]
+            # Vanilla BlockFaceUV rotates UVs by cycling the corner index, not by rotating the
+            # texture coordinate around (8,8).
+            shift = (f["rot"] // 90) % 4
+            face_uv = []
+            for index in range(4):
+                shifted = (index + shift) % 4
+                u = u1 if shifted in (0, 1) else u2
+                v = v1 if shifted in (0, 3) else v2
+                face_uv.append((u, v))
             for tri in ((0, 1, 2), (0, 2, 3)):
                 (ax, ay), (bx, by), (cx, cy) = sp[tri[0]], sp[tri[1]], sp[tri[2]]
                 (uax, vay), (ubx, vby), (ucx, vcy) = face_uv[tri[0]], face_uv[tri[1]], face_uv[tri[2]]
@@ -478,13 +490,6 @@ class ModelRenderer:
                             continue
                         u = w0 * uax + w1 * ubx + w2 * ucx
                         v = w0 * vay + w1 * vby + w2 * vcy
-                        # uv rotation about (8,8)
-                        if f["rot"] == 90:
-                            u, v = 8 + (v - 8), 8 - (u - 8)
-                        elif f["rot"] == 180:
-                            u, v = 16 - u, 16 - v
-                        elif f["rot"] == 270:
-                            u, v = 8 - (v - 8), 8 + (u - 8)
                         u = max(0.0, min(15.999, u)); v = max(0.0, min(15.999, v))
                         sx = int(u * tw / 16.0); sy = int(v * th / 16.0)
                         c = tpx[sx, sy]
@@ -760,7 +765,7 @@ def main():
     row1_h = 356 if pipe_rids else 0
     row2_h = 470
     n = len(machine_rids)
-    cols = 3 if n == 3 else (2 if n == 2 else 1)
+    cols = 1 if n <= 1 else (2 if n in (2, 4) else 3)
     machine_rows = (n + cols - 1) // cols if n else 0
     H = top + row1_h + (gap if pipe_rids and machine_rids else 0) + machine_rows * row2_h + max(0, machine_rows - 1) * gap + margin
     sheet = Image.new("RGBA", (W, H), BG + (255,))
